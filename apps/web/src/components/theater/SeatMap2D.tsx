@@ -24,16 +24,16 @@ const TYPE_LABELS: Record<SeatWithStatus['seatType'], string> = {
 
 function getSeatClasses(seat: SeatWithStatus): string {
   if (seat.status === 'mine') {
-    return 'bg-[var(--seat-mine)] text-[var(--accent-gold-ink)] border-[#f5c879] font-bold shadow-sm';
+    return 'bg-[var(--seat-mine)] text-[#071f14] border-[#6cf0b3] font-bold shadow-sm';
   }
   if (seat.status === 'held') {
-    return 'bg-[var(--seat-held)]/65 text-[#e6d5b2] border-[#9d8255] border-dashed cursor-not-allowed opacity-90';
+    return 'bg-[var(--seat-held)]/65 text-[#e6dfd2] border-[#968a78] border-dashed cursor-not-allowed opacity-90';
   }
   if (seat.status === 'sold' || seat.status === 'disabled') {
     return 'bg-[var(--seat-sold)] text-[#f2b8bc] border-[#9e353d] cursor-not-allowed opacity-90';
   }
   if (seat.seatType === 'vip') {
-    return 'bg-[var(--seat-vip)] text-[#f6f0fc] border-[#9a72cc] hover:bg-[#6d4594] cursor-pointer';
+    return 'bg-[var(--seat-vip)] text-[#1a1405] border-[#f5d56c] hover:bg-[#cfa42f] font-semibold cursor-pointer';
   }
   if (seat.seatType === 'accessible') {
     return 'bg-[var(--seat-accessible)] text-[#f0f7ff] border-[#5ba3e0] hover:bg-[#4995d6] cursor-pointer';

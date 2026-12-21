@@ -15,11 +15,11 @@
   --status-ok-bg: #13261d;
 
   /* Seat semantic colors */
-  --seat-standard: #324a66;
-  --seat-vip: #5a387c;
-  --seat-accessible: #3882c4;
-  --seat-mine: #e0a44b;
-  --seat-held: #6b5839;
+  --seat-standard: #324d6e;
+  --seat-vip: #bfa030;
+  --seat-accessible: #246a7d;
+  --seat-mine: #2bb879;
+  --seat-held: #5c5347;
   --seat-sold: #6e1e26;
 
   --font-display: 'Fraunces', Georgia, serif;

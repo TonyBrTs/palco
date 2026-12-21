@@ -420,15 +420,15 @@ export function ShowtimeSeatPage() {
             <>
               <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-full bg-[#0c0d13]/82 backdrop-blur-md border border-white/12 px-4 py-1 text-[11px] text-[var(--text-secondary)]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#54c794]" aria-hidden="true" />
+                  <span className="h-2 w-3.5 rounded-full bg-[#6ca8e6]" aria-hidden="true" />
                   Disponible
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#b18ae8]" aria-hidden="true" />
+                  <span className="h-2 w-3.5 rounded-full bg-[#f2c94c]" aria-hidden="true" />
                   VIP
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#f5c062]" aria-hidden="true" />
+                  <span className="h-2 w-3.5 rounded-full bg-[#3de094]" aria-hidden="true" />
                   Tu selección
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -656,23 +656,23 @@ export function ShowtimeSeatPage() {
                   <p className="font-medium text-[var(--text-primary)]">Guía de butacas</p>
                   <div className="grid grid-cols-2 gap-2">
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#54c794]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#6ca8e6]" />
                       Estándar ({formatCRC(data.showtime.basePriceCrc)})
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#b18ae8]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#f2c94c]" />
                       VIP ({formatCRC(Math.round(data.showtime.basePriceCrc * vipMultiplier))})
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#5db5e6]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#47c4d6]" />
                       Accesible
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#f5c062]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#3de094]" />
                       Tu selección
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#8c6f42]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#948978]" />
                       Apartado
                     </span>
                     <span className="inline-flex items-center gap-2">

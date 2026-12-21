@@ -45,37 +45,37 @@ interface TheaterScene3DProps {
 
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
-// Deep, refined architectural palette: red = unavailable/sold, royal plum = VIP leather, slate-blue = standard available
+// Deep, refined architectural palette: blue = standard available, yellow = VIP leather, emerald green = mine, red = unavailable
 const VELVET_COLORS = {
-  standard: new THREE.Color('#324a66'),
-  standardHover: new THREE.Color('#d8cab0'),
-  accessible: new THREE.Color('#2a618f'),
-  accessibleHover: new THREE.Color('#7db0dc'),
-  mine: new THREE.Color('#d49438'),
-  mineHover: new THREE.Color('#e8b562'),
-  held: new THREE.Color('#5f4c33'),
+  standard: new THREE.Color('#324d6e'),
+  standardHover: new THREE.Color('#cfdcf0'),
+  accessible: new THREE.Color('#246a7d'),
+  accessibleHover: new THREE.Color('#7ccde0'),
+  mine: new THREE.Color('#238c5c'),
+  mineHover: new THREE.Color('#38b57c'),
+  held: new THREE.Color('#5c5347'),
   sold: new THREE.Color('#6e1e26'),
   disabled: new THREE.Color('#121318'),
 };
 
 const LEATHER_COLORS = {
-  vip: new THREE.Color('#513170'),
-  vipHover: new THREE.Color('#ccb8e0'),
-  mine: new THREE.Color('#cc8e34'),
-  mineHover: new THREE.Color('#e3ae5c'),
-  held: new THREE.Color('#5a472f'),
+  vip: new THREE.Color('#a67c1c'),
+  vipHover: new THREE.Color('#f0d88b'),
+  mine: new THREE.Color('#218557'),
+  mineHover: new THREE.Color('#36b078'),
+  held: new THREE.Color('#574e42'),
   sold: new THREE.Color('#6b1d24'),
   disabled: new THREE.Color('#121318'),
 };
 
 // Sleek recessed headrest-crest status indicators (subtle architectural backlit tags)
 const CREST_INDICATOR_COLORS = {
-  standard: new THREE.Color('#54c794'),
-  vip: new THREE.Color('#b18ae8'),
-  accessible: new THREE.Color('#5db5e6'),
-  mine: new THREE.Color('#f5c062'),
-  held: new THREE.Color('#8c6f42'),
-  hover: new THREE.Color('#f7edd8'),
+  standard: new THREE.Color('#6ca8e6'),
+  vip: new THREE.Color('#f2c94c'),
+  accessible: new THREE.Color('#47c4d6'),
+  mine: new THREE.Color('#3de094'),
+  held: new THREE.Color('#948978'),
+  hover: new THREE.Color('#f5f7fa'),
   sold: new THREE.Color('#cc434b'),
   disabled: new THREE.Color('#16171e'),
 };
@@ -1201,7 +1201,7 @@ function PhotorealisticSeats({
         raycast={() => null}
       />
 
-      {/* Subtle warm floor halo under buyer's chosen seats */}
+      {/* Subtle emerald floor halo under buyer's chosen seats */}
       {selectedTransforms.map(({ seat, transform }) => (
         <mesh
           key={`halo-${seat.id}`}
@@ -1210,7 +1210,7 @@ function PhotorealisticSeats({
           raycast={() => null}
         >
           <ringGeometry args={[0.37, 0.48, 28]} />
-          <meshBasicMaterial color="#d8a556" transparent opacity={0.8} side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#3de094" transparent opacity={0.82} side={THREE.DoubleSide} />
         </mesh>
       ))}
     </group>
