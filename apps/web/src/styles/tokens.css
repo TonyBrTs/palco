@@ -1,0 +1,28 @@
+:root {
+  --bg-base: #0f0f11;
+  --surface-1: #18181c;
+  --surface-2: #232329;
+  --border-subtle: #2e2e36;
+  --border-strong: #454552;
+  --accent-gold: #e0a44b;
+  --accent-gold-hover: #eab564;
+  --accent-gold-ink: #12100c;
+  --text-primary: #f4f1ea;
+  --text-secondary: #b8b4ac;
+  --status-error: #e56b6f;
+  --status-error-bg: #2c1618;
+  --status-ok: #5eb88a;
+  --status-ok-bg: #13261d;
+
+  /* Seat semantic colors */
+  --seat-standard: #3a4150;
+  --seat-vip: #7c2d3e;
+  --seat-accessible: #3882c4;
+  --seat-mine: #e0a44b;
+  --seat-held: #6b5839;
+  --seat-sold: #1e1f24;
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
