@@ -37,7 +37,7 @@ export function ShowtimeSeatPage() {
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
   const [viewAngle, setViewAngle] = useState<CinemaViewAngle>('auditorium');
   const [focusedSeatId, setFocusedSeatId] = useState<number | null>(null);
-  const [hoveredSeat, setHoveredSeat] = useState<SeatWithStatus | null>(null);
+  const [hoveredSeatId, setHoveredSeatId] = useState<number | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [pendingSeatId, setPendingSeatId] = useState<number | null>(null);
@@ -102,6 +102,11 @@ export function ShowtimeSeatPage() {
   const focusedSeat = useMemo(
     () => (focusedSeatId && data ? data.seats.find((s) => s.id === focusedSeatId) ?? null : null),
     [focusedSeatId, data]
+  );
+
+  const hoveredSeat = useMemo(
+    () => (hoveredSeatId && data ? data.seats.find((s) => s.id === hoveredSeatId) ?? null : null),
+    [hoveredSeatId, data]
   );
 
   const mySeats = useMemo(
@@ -219,8 +224,9 @@ export function ShowtimeSeatPage() {
   }, [loadShowtime]);
 
   const handleSeatSelect3D = (seat: SeatWithStatus) => {
-    setHoveredSeat(null);
-    setFocusedSeatId(seat.id);
+    if (seat.status === 'available' || seat.status === 'mine') {
+      void handleToggleSeatHold(seat);
+    }
   };
 
   const handleStepRowSeat = (delta: -1 | 1) => {
@@ -268,7 +274,7 @@ export function ShowtimeSeatPage() {
           seats={data.seats}
           viewAngle={viewAngle}
           focusedSeatId={focusedSeatId}
-          onSeatHover={setHoveredSeat}
+          onSeatHover={(seat) => setHoveredSeatId(seat?.id ?? null)}
           onSeatSelect={handleSeatSelect3D}
           fallback2D={
             <div className="h-full overflow-y-auto p-6">
@@ -397,12 +403,12 @@ export function ShowtimeSeatPage() {
               <span className="text-white/30">·</span>
               <span className="font-mono-tabular text-[var(--text-primary)]">
                 {hoveredSeat.status === 'sold'
-                  ? 'Ocupado'
+                  ? 'No disponible'
                   : hoveredSeat.status === 'held'
-                    ? 'Apartado'
+                    ? 'Apartado por otra persona'
                     : hoveredSeat.status === 'mine'
-                      ? 'Seleccionado'
-                      : `${formatCRC(hoveredSeat.priceCrc)} · Clic para sentarte`}
+                      ? 'Seleccionado · Clic para quitar'
+                      : `${formatCRC(hoveredSeat.priceCrc)} · Clic para elegir`}
               </span>
             </div>
           )}
@@ -457,6 +463,13 @@ export function ShowtimeSeatPage() {
                 {mySeats.length > 0 && (
                   <>
                     <span className="h-6 w-px bg-white/12 mx-0.5" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => setFocusedSeatId(mySeats[mySeats.length - 1].id)}
+                      className="min-h-[44px] px-3.5 rounded-xl border border-white/15 bg-white/8 hover:bg-white/15 text-[var(--text-primary)] text-xs font-medium cursor-pointer"
+                    >
+                      Ver desde tu campo
+                    </button>
                     <button
                       type="button"
                       onClick={() => navigate(`/checkout/${data.showtime.id}`)}
@@ -596,7 +609,7 @@ export function ShowtimeSeatPage() {
 
                 {mySeats.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-center text-sm text-[var(--text-secondary)]">
-                    Toca cualquier butaca en la sala 3D para sentarte en ella, revisar el ángulo y pulsar Apartar campo.
+                    Toca cualquier butaca disponible en la sala 3D para seleccionarla al instante.
                   </div>
                 ) : (
                   <ul className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)]">
@@ -643,28 +656,28 @@ export function ShowtimeSeatPage() {
                   <p className="font-medium text-[var(--text-primary)]">Guía de butacas</p>
                   <div className="grid grid-cols-2 gap-2">
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#2d3748]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#54c794]" />
                       Estándar ({formatCRC(data.showtime.basePriceCrc)})
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#5e1e2b]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#b18ae8]" />
                       VIP ({formatCRC(Math.round(data.showtime.basePriceCrc * vipMultiplier))})
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#285580]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#5db5e6]" />
                       Accesible
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#d99b3e]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#f5c062]" />
                       Tu selección
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#5c4c34]" />
+                      <span className="h-3 w-3 rounded-sm bg-[#8c6f42]" />
                       Apartado
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#1a1c22] border border-white/15" />
-                      Ocupado
+                      <span className="h-3 w-3 rounded-sm bg-[#cc434b]" />
+                      No disponible
                     </span>
                   </div>
                 </div>

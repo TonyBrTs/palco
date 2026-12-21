@@ -1079,7 +1079,8 @@ function PhotorealisticSeats({
       const seat = list[e.instanceId];
       if (!seat || seat.id === hoveredSeatId) return;
       onSeatHover(seat);
-      document.body.style.cursor = seat.status !== 'disabled' ? 'pointer' : 'not-allowed';
+      const isSelectable = seat.status === 'available' || seat.status === 'mine';
+      document.body.style.cursor = isSelectable ? 'pointer' : 'not-allowed';
     },
     onPointerOut: () => {
       if (hoveredSeatId !== null) onSeatHover(null);
@@ -1090,7 +1091,7 @@ function PhotorealisticSeats({
       if (e.delta > 6) return;
       if (e.instanceId === undefined) return;
       const seat = list[e.instanceId];
-      if (seat && seat.status !== 'disabled') {
+      if (seat && (seat.status === 'available' || seat.status === 'mine')) {
         onSeatSelect(seat);
       }
     },
