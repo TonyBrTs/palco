@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { OrbitControls, Text } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
@@ -131,6 +131,58 @@ function ProjectionScreen({ layout, movieTitle }: { layout: HallLayoutConfig; mo
   );
 }
 
+function createRowPlaqueTexture(label: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#18181f';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#9a7134';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 112, 112);
+    ctx.fillStyle = '#e8ae52';
+    ctx.font = '700 68px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 64, 68);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function RowMarkerPlaque({
+  label,
+  position,
+}: {
+  label: string;
+  position: [number, number, number];
+}) {
+  const texture = useMemo(() => createRowPlaqueTexture(label), [label]);
+
+  useEffect(() => {
+    return () => {
+      texture.dispose();
+    };
+  }, [texture]);
+
+  return (
+    <mesh position={position} rotation={[-Math.PI / 2.2, 0, 0]}>
+      <planeGeometry args={[0.48, 0.48]} />
+      <meshStandardMaterial
+        map={texture}
+        emissive="#e8ae52"
+        emissiveMap={texture}
+        emissiveIntensity={0.45}
+        roughness={0.6}
+      />
+    </mesh>
+  );
+}
+
 function HallArchitecture({
   layout,
   rowsCount,
@@ -221,26 +273,8 @@ function HallArchitecture({
               <meshStandardMaterial color="#8f6a32" emissive="#e0a44b" emissiveIntensity={0.45} />
             </mesh>
 
-            <Text
-              position={[leftEdge.x - 1.1, y + 0.16, leftEdge.z]}
-              rotation={[-Math.PI / 2.5, 0, 0]}
-              fontSize={0.38}
-              color="#e8ae52"
-              anchorX="center"
-              anchorY="middle"
-            >
-              {label}
-            </Text>
-            <Text
-              position={[rightEdge.x + 1.1, y + 0.16, rightEdge.z]}
-              rotation={[-Math.PI / 2.5, 0, 0]}
-              fontSize={0.38}
-              color="#e8ae52"
-              anchorX="center"
-              anchorY="middle"
-            >
-              {label}
-            </Text>
+            <RowMarkerPlaque label={label} position={[leftEdge.x - 1.08, y + 0.14, leftEdge.z]} />
+            <RowMarkerPlaque label={label} position={[rightEdge.x + 1.08, y + 0.14, rightEdge.z]} />
           </group>
         );
       })}
@@ -427,6 +461,14 @@ function InstancedSeats({
     };
   }, []);
 
+  const selectedTransforms = useMemo(
+    () =>
+      seats
+        .map((seat, idx) => ({ seat, transform: transforms[idx] }))
+        .filter((item) => item.seat.status === 'mine'),
+    [seats, transforms]
+  );
+
   return (
     <group>
       <instancedMesh
@@ -445,6 +487,18 @@ function InstancedSeats({
       />
       <instancedMesh ref={armLeftRef} args={[armGeo, armMat, seats.length]} />
       <instancedMesh ref={armRightRef} args={[armGeo, armMat, seats.length]} />
+
+      {/* Subtle golden floor selection halos under the buyer's selected seats */}
+      {selectedTransforms.map(({ seat, transform }) => (
+        <mesh
+          key={`halo-${seat.id}`}
+          position={[transform.x, transform.y + 0.13, transform.z]}
+          rotation={[-Math.PI / 2, 0, transform.rotationY]}
+        >
+          <ringGeometry args={[0.36, 0.48, 24]} />
+          <meshBasicMaterial color="#f5c879" transparent opacity={0.85} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
     </group>
   );
 }

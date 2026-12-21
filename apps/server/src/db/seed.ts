@@ -141,19 +141,18 @@ export interface SeedResult {
 }
 
 export function seedIfEmpty(db: DatabaseSync, nowMs: number = Date.now()): SeedResult {
-  const existing = db.prepare('SELECT COUNT(*) AS cnt FROM movies').get() as { cnt: number };
-  if (existing.cnt > 0) {
-    const hallsCnt = (db.prepare('SELECT COUNT(*) AS cnt FROM halls').get() as { cnt: number }).cnt;
-    const showtimesCnt = (db.prepare('SELECT COUNT(*) AS cnt FROM showtimes').get() as { cnt: number }).cnt;
-    return {
-      seeded: false,
-      moviesCount: existing.cnt,
-      hallsCount: hallsCnt,
-      showtimesCount: showtimesCnt,
-    };
-  }
-
   return withImmediateTransaction(db, () => {
+    const existing = db.prepare('SELECT COUNT(*) AS cnt FROM movies').get() as { cnt: number };
+    if (existing.cnt > 0) {
+      const hallsCnt = (db.prepare('SELECT COUNT(*) AS cnt FROM halls').get() as { cnt: number }).cnt;
+      const showtimesCnt = (db.prepare('SELECT COUNT(*) AS cnt FROM showtimes').get() as { cnt: number }).cnt;
+      return {
+        seeded: false,
+        moviesCount: existing.cnt,
+        hallsCount: hallsCnt,
+        showtimesCount: showtimesCnt,
+      };
+    }
     // 1. Insert Halls
     const insertHall = db.prepare(
       `INSERT INTO halls (code, name, layout_json, rows_count, cols_count) VALUES (?, ?, ?, ?, ?)`
@@ -311,9 +310,9 @@ export function seedIfEmpty(db: DatabaseSync, nowMs: number = Date.now()): SeedR
         (sum, s) => sum + calculateSeatPriceCrc(st.basePriceCrc, s.multiplier, 'general'),
         0
       );
-      const code = `PLC-SD${String(idx + 1).padStart(4, '0').replace(/0/g, 'A').replace(/1/g, 'B')}`.slice(0, 10);
       const uniqueCode = `PLC-S${String(idx + 10000).slice(-5).replace(/0/g, 'W').replace(/1/g, 'X')}`;
       const token = crypto.randomBytes(32).toString('hex');
+      // Deterministic sample signature (seed reservations are sample occupancy only, not issued tickets)
       const sig = crypto.createHash('sha256').update(`seed:${uniqueCode}:${st.id}`).digest('hex').slice(0, 32);
 
       const resId = Number(
@@ -325,7 +324,7 @@ export function seedIfEmpty(db: DatabaseSync, nowMs: number = Date.now()): SeedR
           'muestra@palco.local',
           totalCrc,
           CURRENCY,
-          `seed-${st.id}-${code}`,
+          `seed-${st.id}-${uniqueCode}`,
           sig,
           createdIso
         ).lastInsertRowid

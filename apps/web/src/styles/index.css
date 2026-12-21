@@ -91,6 +91,11 @@
 
   .ticket-print-card * {
     color: #111111 !important;
+    background: transparent !important;
     border-color: #cccccc !important;
+  }
+
+  .ticket-print-card img {
+    background: #ffffff !important;
   }
 }

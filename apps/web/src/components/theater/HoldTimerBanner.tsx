@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface HoldTimerBannerProps {
   expiresAt: string | null;
@@ -8,6 +8,8 @@ interface HoldTimerBannerProps {
 
 export function HoldTimerBanner({ expiresAt, clockOffsetMs, onExpired }: HoldTimerBannerProps) {
   const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
+  const onExpiredRef = useRef(onExpired);
+  onExpiredRef.current = onExpired;
 
   useEffect(() => {
     if (!expiresAt) {
@@ -24,14 +26,14 @@ export function HoldTimerBanner({ expiresAt, clockOffsetMs, onExpired }: HoldTim
       setRemainingSeconds(diffSec);
       if (diffSec === 0 && !firedExpired) {
         firedExpired = true;
-        onExpired?.();
+        onExpiredRef.current?.();
       }
     };
 
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [expiresAt, clockOffsetMs, onExpired]);
+  }, [expiresAt, clockOffsetMs]);
 
   if (!expiresAt) return null;
 

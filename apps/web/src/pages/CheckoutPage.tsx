@@ -313,7 +313,7 @@ export function CheckoutPage() {
                   No se realiza ningún cobro real. Al confirmar se genera tu reserva definitiva en la base de datos y tu boleto con código QR firmado.
                 </p>
 
-                <label className="flex items-center gap-2.5 pt-1 text-xs text-[var(--text-primary)] cursor-pointer select-none min-h-[36px]">
+                <label className="flex items-center gap-2.5 pt-1 text-xs text-[var(--text-primary)] cursor-pointer select-none min-h-[44px]">
                   <input
                     type="checkbox"
                     checked={simulateFailure}

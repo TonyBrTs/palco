@@ -2,9 +2,13 @@ import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { WsSeatChange, WsServerEvent } from '@palco/shared';
 
+interface TrackedSocket extends WebSocket {
+  isAlive?: boolean;
+}
+
 export class ShowtimeWsHub {
   private wss: WebSocketServer | null = null;
-  private rooms = new Map<number, Set<WebSocket>>();
+  private rooms = new Map<number, Set<TrackedSocket>>();
   private pingTimer: NodeJS.Timeout | null = null;
 
   attach(httpServer: HttpServer): void {
@@ -24,7 +28,7 @@ export class ShowtimeWsHub {
         }
 
         this.wss!.handleUpgrade(request, socket, head, (ws) => {
-          this.registerSocket(showtimeId, ws);
+          this.registerSocket(showtimeId, ws as TrackedSocket);
         });
       } catch {
         socket.destroy();
@@ -34,7 +38,12 @@ export class ShowtimeWsHub {
     this.pingTimer = setInterval(() => {
       for (const sockets of this.rooms.values()) {
         for (const ws of sockets) {
+          if (ws.isAlive === false) {
+            ws.terminate();
+            continue;
+          }
           if (ws.readyState === WebSocket.OPEN) {
+            ws.isAlive = false;
             ws.ping();
           }
         }
@@ -43,7 +52,12 @@ export class ShowtimeWsHub {
     this.pingTimer.unref();
   }
 
-  private registerSocket(showtimeId: number, ws: WebSocket): void {
+  private registerSocket(showtimeId: number, ws: TrackedSocket): void {
+    ws.isAlive = true;
+    ws.on('pong', () => {
+      ws.isAlive = true;
+    });
+
     let room = this.rooms.get(showtimeId);
     if (!room) {
       room = new Set();
@@ -56,7 +70,7 @@ export class ShowtimeWsHub {
       showtimeId,
       serverTime: new Date().toISOString(),
     };
-    ws.send(JSON.stringify(welcome));
+    ws.send(JSON.stringify(welcome), () => {});
 
     const cleanup = () => {
       const currentRoom = this.rooms.get(showtimeId);
@@ -87,7 +101,7 @@ export class ShowtimeWsHub {
 
     for (const ws of room) {
       if (ws.readyState === WebSocket.OPEN) {
-        ws.send(payload);
+        ws.send(payload, () => {});
       }
     }
   }

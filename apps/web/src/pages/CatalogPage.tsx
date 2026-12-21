@@ -99,6 +99,25 @@ export function CatalogPage() {
       .filter((movie) => movie.showtimes.length > 0);
   }, [allMovies, selectedDate, formatFilter]);
 
+  const firstAvailableDate = useMemo(() => {
+    return (
+      allMovies
+        .flatMap((m) => m.showtimes)
+        .map((st) => toCostaRicaDateKey(st.startsAt))
+        .sort()[0] ?? ''
+    );
+  }, [allMovies]);
+
+  const handleDayKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const nextIdx =
+      e.key === 'ArrowRight'
+        ? (idx + 1) % dayOptions.length
+        : (idx - 1 + dayOptions.length) % dayOptions.length;
+    setSelectedDate(dayOptions[nextIdx].dateKey);
+  };
+
   const formats: Array<{ value: FormatFilter; label: string }> = [
     { value: 'ALL', label: 'Todos los formatos' },
     { value: '2D', label: '2D' },
@@ -126,7 +145,7 @@ export function CatalogPage() {
         {/* Date & Format controls */}
         <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Seleccionar fecha">
-            {dayOptions.map((day) => {
+            {dayOptions.map((day, idx) => {
               const active = selectedDate === day.dateKey;
               return (
                 <button
@@ -134,7 +153,9 @@ export function CatalogPage() {
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-controls="catalog-showtimes-panel"
                   onClick={() => setSelectedDate(day.dateKey)}
+                  onKeyDown={(e) => handleDayKeyDown(e, idx)}
                   className={`min-h-[44px] px-4 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
                     active
                       ? 'border-[var(--accent-gold)] bg-[#261f14] text-[var(--text-primary)]'
@@ -182,13 +203,13 @@ export function CatalogPage() {
           actionLabel="Ver todos los horarios"
           onAction={() => {
             setFormatFilter('ALL');
-            if (dayOptions[0]) setSelectedDate(dayOptions[0].dateKey);
+            setSelectedDate(firstAvailableDate || dayOptions[0]?.dateKey || '');
           }}
         />
       )}
 
       {!loading && !error && filteredMovies.length > 0 && (
-        <div className="space-y-6">
+        <div id="catalog-showtimes-panel" role="tabpanel" className="space-y-6">
           {filteredMovies.map((movie) => (
             <article
               key={movie.id}

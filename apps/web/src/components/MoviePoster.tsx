@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 interface MoviePosterProps {
   posterKey: string;
   title: string;
@@ -48,15 +50,17 @@ const POSTER_THEMES: Record<
 };
 
 export function MoviePoster({ posterKey, title, genre, year, className = '' }: MoviePosterProps) {
+  const uniqueId = useId();
   const theme = POSTER_THEMES[posterKey] ?? POSTER_THEMES['noche-de-proyeccion'];
-  const gradId = `poster-grad-${posterKey}`;
+  const gradId = `poster-grad-${posterKey}-${uniqueId.replace(/:/g, '')}`;
 
   return (
     <div
+      role="img"
       className={`relative overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] select-none ${className}`}
       aria-label={`Póster de ${title}`}
     >
-      <svg viewBox="0 0 300 420" className="w-full h-full block" role="img" aria-hidden="true">
+      <svg viewBox="0 0 300 420" className="w-full h-full block" aria-hidden="true">
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0.8" y2="1">
             <stop offset="0%" stopColor={theme.bg1} />

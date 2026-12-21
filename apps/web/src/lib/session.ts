@@ -1,4 +1,7 @@
+import { toCostaRicaDateKey } from '@palco/shared';
+
 const SESSION_STORAGE_KEY = 'palco:sessionId';
+const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function generateUuidV4(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -16,7 +19,7 @@ function generateUuidV4(): string {
 export function getSessionId(): string {
   try {
     const existing = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
-    if (existing && /^[0-9a-f-]{36}$/i.test(existing)) {
+    if (existing && UUID_V4_RE.test(existing)) {
       return existing;
     }
     const created = generateUuidV4();
@@ -47,8 +50,4 @@ export function formatCostaRicaDateLong(isoString: string): string {
   }).format(date);
 }
 
-export function toCostaRicaDateKey(isoString: string): string {
-  const ms = Date.parse(isoString);
-  const crMs = ms - 6 * 60 * 60 * 1000;
-  return new Date(crMs).toISOString().slice(0, 10);
-}
+export { toCostaRicaDateKey };

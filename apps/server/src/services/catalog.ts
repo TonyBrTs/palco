@@ -1,11 +1,11 @@
-import type { MovieDetail, MovieSummary, ShowtimeFormat, ShowtimeSummary } from '@palco/shared';
+import {
+  toCostaRicaDateKey,
+  type MovieDetail,
+  type MovieSummary,
+  type ShowtimeFormat,
+  type ShowtimeSummary,
+} from '@palco/shared';
 import type { DatabaseSync } from '../db/connection.js';
-
-function toCostaRicaDateKey(isoString: string): string {
-  const ms = Date.parse(isoString);
-  const crMs = ms - 6 * 60 * 60 * 1000;
-  return new Date(crMs).toISOString().slice(0, 10);
-}
 
 interface CatalogFilters {
   date?: string;
@@ -38,27 +38,51 @@ function queryMoviesWithShowtimes(
     return [];
   }
 
-  const showtimeRows = db
-    .prepare(
-      `SELECT
-        st.id,
-        st.movie_id,
-        st.hall_id,
-        h.code AS hall_code,
-        h.name AS hall_name,
-        st.starts_at,
-        st.format,
-        st.base_price_crc,
-        st.currency,
-        (SELECT COUNT(*) FROM seats s WHERE s.hall_id = st.hall_id AND s.is_active = 1) AS total_seats,
-        (SELECT COUNT(*) FROM reservation_seats rs WHERE rs.showtime_id = st.id) AS sold_seats,
-        (SELECT COUNT(*) FROM seat_holds sh WHERE sh.showtime_id = st.id AND sh.expires_at > ?) AS held_seats
-       FROM showtimes st
-       JOIN halls h ON h.id = st.hall_id
-       WHERE st.starts_at > ?
-       ORDER BY st.starts_at ASC`
-    )
-    .all(nowIso, nowIso) as Array<Record<string, unknown>>;
+  const singleMovieId = slug ? Number(movieRows[0].id) : null;
+
+  const showtimeRows = singleMovieId
+    ? (db
+        .prepare(
+          `SELECT
+            st.id,
+            st.movie_id,
+            st.hall_id,
+            h.code AS hall_code,
+            h.name AS hall_name,
+            st.starts_at,
+            st.format,
+            st.base_price_crc,
+            st.currency,
+            (SELECT COUNT(*) FROM seats s WHERE s.hall_id = st.hall_id AND s.is_active = 1) AS total_seats,
+            (SELECT COUNT(*) FROM reservation_seats rs WHERE rs.showtime_id = st.id) AS sold_seats,
+            (SELECT COUNT(*) FROM seat_holds sh WHERE sh.showtime_id = st.id AND sh.expires_at > ?) AS held_seats
+           FROM showtimes st
+           JOIN halls h ON h.id = st.hall_id
+           WHERE st.movie_id = ? AND st.starts_at > ?
+           ORDER BY st.starts_at ASC`
+        )
+        .all(nowIso, singleMovieId, nowIso) as Array<Record<string, unknown>>)
+    : (db
+        .prepare(
+          `SELECT
+            st.id,
+            st.movie_id,
+            st.hall_id,
+            h.code AS hall_code,
+            h.name AS hall_name,
+            st.starts_at,
+            st.format,
+            st.base_price_crc,
+            st.currency,
+            (SELECT COUNT(*) FROM seats s WHERE s.hall_id = st.hall_id AND s.is_active = 1) AS total_seats,
+            (SELECT COUNT(*) FROM reservation_seats rs WHERE rs.showtime_id = st.id) AS sold_seats,
+            (SELECT COUNT(*) FROM seat_holds sh WHERE sh.showtime_id = st.id AND sh.expires_at > ?) AS held_seats
+           FROM showtimes st
+           JOIN halls h ON h.id = st.hall_id
+           WHERE st.starts_at > ?
+           ORDER BY st.starts_at ASC`
+        )
+        .all(nowIso, nowIso) as Array<Record<string, unknown>>);
 
   const byMovie = new Map<number, ShowtimeSummary[]>();
   for (const row of showtimeRows) {

@@ -27,3 +27,10 @@ export function calculateSeatPriceCrc(
   const typeMultiplier = TICKET_TYPE_MULTIPLIERS[ticketType];
   return Math.round(basePriceCrc * seatMultiplier * typeMultiplier);
 }
+
+// Costa Rica uses UTC-6 year-round without DST
+export function toCostaRicaDateKey(isoString: string): string {
+  const ms = Date.parse(isoString);
+  const crMs = ms - 6 * 60 * 60 * 1000;
+  return new Date(crMs).toISOString().slice(0, 10);
+}

@@ -48,6 +48,28 @@ function parsePositiveInt(raw: string): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+function readHeader(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  const buckets = new Map<string, number[]>();
+  return (key: string): boolean => {
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const recent = (buckets.get(key) ?? []).filter((ts) => ts > cutoff);
+    if (recent.length >= maxRequests) {
+      buckets.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    buckets.set(key, recent);
+    return true;
+  };
+}
+
+const VALID_FORMATS = new Set(['ALL', '2D', '3D', 'IMAX']);
+
 export async function buildServer(options: BuildServerOptions = {}): Promise<BuiltServer> {
   const dbPath = options.dbPath ?? ':memory:';
   const envSecret = process.env.PALCO_QR_SECRET?.trim();
@@ -104,10 +126,16 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   }));
 
   // Movies catalog
-  app.get<{ Querystring: { date?: string; format?: string } }>('/api/movies', async (request) => {
+  app.get<{ Querystring: { date?: string; format?: string } }>('/api/movies', async (request, reply) => {
+    const rawFormat = request.query.format?.trim().toUpperCase();
+    if (rawFormat && !VALID_FORMATS.has(rawFormat)) {
+      return reply.status(400).send({
+        error: { code: 'INVALID_FORMAT', message: 'Formato inválido. Usa 2D, 3D o IMAX.' },
+      });
+    }
     const movies = listMovies(db, {
       date: request.query.date?.trim() || undefined,
-      format: request.query.format?.trim() || undefined,
+      format: rawFormat || undefined,
     });
     return {
       serverTime: new Date().toISOString(),
@@ -133,8 +161,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
         error: { code: 'INVALID_ID', message: 'Identificador de función inválido.' },
       });
     }
-    const rawSession = request.headers['x-session-id'];
-    const sessionStr = Array.isArray(rawSession) ? rawSession[0] : rawSession;
+    const sessionStr = readHeader(request.headers['x-session-id']);
     const parsedSession = sessionStr ? SessionIdSchema.safeParse(sessionStr) : null;
     const sessionId = parsedSession?.success ? parsedSession.data : null;
 
@@ -195,7 +222,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   }>('/api/showtimes/:id/holds/:seatId', async (request, reply) => {
     const showtimeId = parsePositiveInt(request.params.id);
     const seatId = parsePositiveInt(request.params.seatId);
-    const rawSession = request.query.sessionId ?? (request.headers['x-session-id'] as string | undefined);
+    const rawSession = readHeader(request.headers['x-session-id']) ?? request.query.sessionId;
     const parsedSession = SessionIdSchema.safeParse(rawSession);
 
     if (!showtimeId || !seatId || !parsedSession.success) {
@@ -223,7 +250,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
     Querystring: { sessionId?: string };
   }>('/api/showtimes/:id/holds', async (request, reply) => {
     const showtimeId = parsePositiveInt(request.params.id);
-    const rawSession = request.query.sessionId ?? (request.headers['x-session-id'] as string | undefined);
+    const rawSession = readHeader(request.headers['x-session-id']) ?? request.query.sessionId;
     const parsedSession = SessionIdSchema.safeParse(rawSession);
 
     if (!showtimeId || !parsedSession.success) {
@@ -269,8 +296,15 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
     return reply.status(201).send(reservation);
   });
 
+  const allowLookupRequest = createRateLimiter(30, 60_000);
+
   // Public lookup by reservation code + buyer email
   app.post('/api/reservations/lookup', async (request, reply) => {
+    if (!allowLookupRequest(`lookup:${request.ip}`)) {
+      return reply.status(429).send({
+        error: { code: 'TOO_MANY_REQUESTS', message: 'Demasiados intentos. Espera un minuto y vuelve a probar.' },
+      });
+    }
     const parsed = LookupReservationSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({
@@ -289,9 +323,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
     Params: { code: string };
     Querystring: { t?: string };
   }>('/api/reservations/:code', async (request) => {
-    const headerToken = request.headers['x-reservation-token'];
-    const token =
-      (Array.isArray(headerToken) ? headerToken[0] : headerToken) ?? request.query.t ?? null;
+    const token = readHeader(request.headers['x-reservation-token']) ?? request.query.t ?? null;
 
     return getReservationByToken(db, request.params.code, token);
   });
@@ -300,7 +332,12 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   app.get<{
     Params: { code: string };
     Querystring: { sig?: string };
-  }>('/api/reservations/:code/verify', async (request) => {
+  }>('/api/reservations/:code/verify', async (request, reply) => {
+    if (!allowLookupRequest(`verify:${request.ip}`)) {
+      return reply.status(429).send({
+        error: { code: 'TOO_MANY_REQUESTS', message: 'Demasiadas verificaciones en poco tiempo.' },
+      });
+    }
     return verifyReservationQr(db, request.params.code, request.query.sig ?? '', qrSecret);
   });
 

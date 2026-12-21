@@ -125,6 +125,11 @@ export function ShowtimeSeatPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [povSeatId]);
 
+  const vipMultiplier = useMemo(() => {
+    const vipSeat = data?.seats.find((s) => s.seatType === 'vip');
+    return vipSeat?.priceMultiplier ?? 1.5;
+  }, [data]);
+
   const subtotalCrc = useMemo(
     () => mySeats.reduce((sum, s) => sum + s.priceCrc, 0),
     [mySeats]
@@ -286,7 +291,7 @@ export function ShowtimeSeatPage() {
                   type="button"
                   aria-pressed={viewMode === '3d'}
                   onClick={() => setViewMode('3d')}
-                  className={`min-h-[38px] px-3.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
                     viewMode === '3d'
                       ? 'bg-[var(--accent-gold)] text-[var(--accent-gold-ink)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -301,7 +306,7 @@ export function ShowtimeSeatPage() {
                     setPovSeatId(null);
                     setViewMode('2d');
                   }}
-                  className={`min-h-[38px] px-3.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
                     viewMode === '2d'
                       ? 'bg-[var(--accent-gold)] text-[var(--accent-gold-ink)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -357,7 +362,7 @@ export function ShowtimeSeatPage() {
                               setPovSeatId(null);
                               setCameraPreset(preset.id);
                             }}
-                            className={`min-h-[40px] px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                            className={`min-h-[44px] px-3.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                               active
                                 ? 'border-[var(--accent-gold)] bg-[#261f14] text-[var(--accent-gold)]'
                                 : 'border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -377,7 +382,7 @@ export function ShowtimeSeatPage() {
                             <select
                               value={povSeatId}
                               onChange={(e) => setPovSeatId(Number(e.target.value))}
-                              className="min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-2.5 text-xs font-mono-tabular text-[var(--text-primary)]"
+                              className="min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-2.5 text-xs font-mono-tabular text-[var(--text-primary)]"
                             >
                               {mySeats.map((s) => (
                                 <option key={s.id} value={s.id}>
@@ -400,7 +405,7 @@ export function ShowtimeSeatPage() {
                         type="button"
                         disabled={mySeats.length === 0}
                         onClick={() => mySeats[0] && setPovSeatId(mySeats[0].id)}
-                        className="btn-secondary text-xs min-h-[40px] py-2 px-3.5"
+                        className="btn-secondary text-xs min-h-[44px] py-2 px-3.5"
                       >
                         {mySeats.length > 0
                           ? `Ver desde mi campo (${mySeats[0].code})`
@@ -490,7 +495,7 @@ export function ShowtimeSeatPage() {
                 </span>
                 <span className="inline-flex items-center gap-2">
                   <span className="h-3.5 w-3.5 rounded-sm bg-[var(--seat-vip)] border border-[#9e3f54]" />
-                  VIP ({formatCRC(Math.round(data.showtime.basePriceCrc * 1.5))})
+                  VIP ({formatCRC(Math.round(data.showtime.basePriceCrc * vipMultiplier))})
                 </span>
                 <span className="inline-flex items-center gap-2">
                   <span className="h-3.5 w-3.5 rounded-sm bg-[var(--seat-accessible)] border border-[#5ba3e0]" />
@@ -558,7 +563,7 @@ export function ShowtimeSeatPage() {
                             type="button"
                             onClick={() => setPovSeatId(seat.id)}
                             title={`Ver desde ${seat.code}`}
-                            className="rounded border border-[var(--border-strong)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] rounded-md border border-[var(--border-strong)] px-2.5 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer"
                           >
                             POV
                           </button>
@@ -567,7 +572,7 @@ export function ShowtimeSeatPage() {
                           type="button"
                           onClick={() => void handleSeatClick(seat)}
                           aria-label={`Quitar campo ${seat.code}`}
-                          className="rounded px-2 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--status-error)] cursor-pointer"
+                          className="min-h-[44px] rounded-md px-2.5 text-xs text-[var(--text-secondary)] hover:text-[var(--status-error)] cursor-pointer"
                         >
                           Quitar
                         </button>

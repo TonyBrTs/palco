@@ -42,9 +42,8 @@ export function computeSeatTransform(
   const x = Math.sin(angle) * radius;
   const zPullForward = (1 - Math.cos(angle)) * radius;
 
-  // Left seat (rawX < 0) turns slightly right toward center screen (negative Y rotation in Three.js
-  // when seat faces -Z: wait, facing -Z, turning right (+X) is negative rotationY!)
-  // Right seat (rawX > 0) turns slightly left toward center screen (positive rotationY).
+  // Left seats (rawX < 0) angle inward toward center screen (negative rotationY facing -Z);
+  // right seats (rawX > 0) angle inward in the opposite direction (positive rotationY).
   return {
     x,
     y,

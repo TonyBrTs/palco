@@ -5,7 +5,11 @@ import { buildServer } from './app.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const defaultDbPath = path.resolve(__dirname, '../data/palco.sqlite');
 
-const port = Number(process.env.PORT ?? 3001);
+const rawPort = Number(process.env.PORT ?? 3001);
+if (!Number.isInteger(rawPort) || rawPort <= 0 || rawPort > 65535) {
+  throw new Error(`Puerto inválido: ${process.env.PORT}`);
+}
+const port = rawPort;
 const host = process.env.HOST ?? '127.0.0.1';
 const dbPath = process.env.PALCO_DB_PATH ?? defaultDbPath;
 
