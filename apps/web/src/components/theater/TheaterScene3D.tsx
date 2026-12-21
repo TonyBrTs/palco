@@ -45,28 +45,51 @@ interface TheaterScene3DProps {
 
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
-// Deep, muted photographic architectural palette (rich darks preserving shadow detail, zero flat neon)
+// Deep, refined architectural palette with clear contrast between available and occupied seats
 const VELVET_COLORS = {
-  standard: new THREE.Color('#273140'),
-  standardHover: new THREE.Color('#cfc0a6'),
-  accessible: new THREE.Color('#224666'),
-  accessibleHover: new THREE.Color('#6f9bc4'),
-  mine: new THREE.Color('#bd8638'),
-  mineHover: new THREE.Color('#d8a65a'),
-  held: new THREE.Color('#52422d'),
-  sold: new THREE.Color('#191b22'),
-  disabled: new THREE.Color('#13151a'),
+  standard: new THREE.Color('#324863'),
+  standardHover: new THREE.Color('#d8cab0'),
+  accessible: new THREE.Color('#2a5d87'),
+  accessibleHover: new THREE.Color('#7db0dc'),
+  mine: new THREE.Color('#cf9138'),
+  mineHover: new THREE.Color('#e6b25e'),
+  held: new THREE.Color('#5f4c33'),
+  sold: new THREE.Color('#101116'),
+  disabled: new THREE.Color('#0d0e12'),
 };
 
 const LEATHER_COLORS = {
-  vip: new THREE.Color('#4a1c25'),
-  vipHover: new THREE.Color('#c8aa92'),
-  mine: new THREE.Color('#b47d30'),
-  mineHover: new THREE.Color('#d19c4f'),
-  held: new THREE.Color('#4c3c28'),
-  sold: new THREE.Color('#1c181b'),
-  disabled: new THREE.Color('#13151a'),
+  vip: new THREE.Color('#6b2230'),
+  vipHover: new THREE.Color('#d6b69d'),
+  mine: new THREE.Color('#c78a32'),
+  mineHover: new THREE.Color('#e0ab58'),
+  held: new THREE.Color('#5a472f'),
+  sold: new THREE.Color('#121013'),
+  disabled: new THREE.Color('#0d0e12'),
 };
+
+// Sleek recessed headrest-crest status indicators (subtle backlit glass markers: lit when available, dark/off when sold)
+const CREST_INDICATOR_COLORS = {
+  standard: new THREE.Color('#5bc496'),
+  vip: new THREE.Color('#dc7f92'),
+  accessible: new THREE.Color('#5db5e6'),
+  mine: new THREE.Color('#f5c062'),
+  held: new THREE.Color('#8c6f42'),
+  hover: new THREE.Color('#f7edd8'),
+  sold: new THREE.Color('#121318'),
+  disabled: new THREE.Color('#0e0f13'),
+};
+
+function getCrestIndicatorColor(seat: SeatWithStatus, hovered: boolean, focused: boolean): THREE.Color {
+  if (seat.status === 'disabled') return CREST_INDICATOR_COLORS.disabled;
+  if (seat.status === 'sold') return focused ? new THREE.Color('#353844') : CREST_INDICATOR_COLORS.sold;
+  if (seat.status === 'held') return CREST_INDICATOR_COLORS.held;
+  if (seat.status === 'mine') return CREST_INDICATOR_COLORS.mine;
+  if (hovered || focused) return CREST_INDICATOR_COLORS.hover;
+  if (seat.seatType === 'vip') return CREST_INDICATOR_COLORS.vip;
+  if (seat.seatType === 'accessible') return CREST_INDICATOR_COLORS.accessible;
+  return CREST_INDICATOR_COLORS.standard;
+}
 
 const ARM_BASE_COLOR = new THREE.Color('#242228');
 
@@ -702,13 +725,14 @@ function PhotorealisticSeats({
     const pedestal = new THREE.CylinderGeometry(0.085, 0.14, 0.24, 14);
     const cupRing = new THREE.TorusGeometry(0.038, 0.008, 8, 18);
     const aoPlane = new THREE.PlaneGeometry(0.98, 0.88);
+    const crestBar = new THREE.BoxGeometry(0.32, 0.024, 0.044);
 
     // Seed default 1-element roughness offset attributes so frame 0 shader bind is always valid
     for (const g of [vCushion, vBack, vHead, lCushion, lBack, lHead, arm]) {
       g.setAttribute('aRoughnessOffset', new THREE.InstancedBufferAttribute(new Float32Array(1), 1));
     }
 
-    return { vCushion, vBack, vHead, lCushion, lBack, lHead, arm, pedestal, cupRing, aoPlane };
+    return { vCushion, vBack, vHead, lCushion, lBack, lHead, arm, pedestal, cupRing, aoPlane, crestBar };
   }, []);
 
   // Authentic PBR Materials with tangent-space normal maps & per-instance roughness variation
@@ -792,6 +816,15 @@ function PhotorealisticSeats({
     [contactAoTex]
   );
 
+  const crestBarMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        toneMapped: true,
+      }),
+    []
+  );
+
   useEffect(() => {
     return () => {
       Object.values(geos).forEach((g) => g.dispose());
@@ -801,8 +834,9 @@ function PhotorealisticSeats({
       steelMat.dispose();
       chromeRingMat.dispose();
       contactAoMat.dispose();
+      crestBarMat.dispose();
     };
-  }, [geos, velvetMat, leatherMat, armLeatherMat, steelMat, chromeRingMat, contactAoMat]);
+  }, [geos, velvetMat, leatherMat, armLeatherMat, steelMat, chromeRingMat, contactAoMat, crestBarMat]);
 
   // Refs for Woven Fabric group
   const vCushionRef = useRef<THREE.InstancedMesh>(null);
@@ -812,12 +846,13 @@ function PhotorealisticSeats({
   const lCushionRef = useRef<THREE.InstancedMesh>(null);
   const lBackRef = useRef<THREE.InstancedMesh>(null);
   const lHeadRef = useRef<THREE.InstancedMesh>(null);
-  // Shared hardware & contact AO refs (all seats)
+  // Shared hardware, contact AO & status crest refs (all seats)
   const pedRef = useRef<THREE.InstancedMesh>(null);
   const armLRef = useRef<THREE.InstancedMesh>(null);
   const armRRef = useRef<THREE.InstancedMesh>(null);
   const cupRef = useRef<THREE.InstancedMesh>(null);
   const aoRef = useRef<THREE.InstancedMesh>(null);
+  const crestRef = useRef<THREE.InstancedMesh>(null);
 
   useEffect(() => {
     const dummy = new THREE.Object3D();
@@ -855,18 +890,21 @@ function PhotorealisticSeats({
           ? getLeatherColor(seat, isHovered, isFocused)
           : getVelvetColor(seat, isHovered, isFocused);
 
-        // Apply subtle per-seat tonal variation (dampened slightly on active hover so feedback stays crisp)
-        const jitterScale = isHovered || isFocused ? 0.35 : 1.0;
+        const isSoldOrDisabled = seat.status === 'sold' || seat.status === 'disabled';
+
+        // Apply subtle per-seat tonal variation (dampened slightly on active hover or dark sold seats)
+        const jitterScale = isHovered || isFocused ? 0.35 : isSoldOrDisabled ? 0.4 : 1.0;
         variedColor
           .copy(baseColor)
           .offsetHSL(v.hueJitter * jitterScale, v.satJitter * jitterScale, v.lightJitter * jitterScale);
-        headColor.copy(variedColor).offsetHSL(0, 0.015, 0.032);
+        headColor.copy(variedColor).offsetHSL(0, isSoldOrDisabled ? 0 : 0.018, isSoldOrDisabled ? 0.005 : 0.045);
 
         const yaw = t.rotationY + v.yawJitter;
         const sx = t.x + v.offsetX;
         const sz = t.z + v.offsetZ;
 
-        roughnessOffsets[i] = v.roughnessOffset;
+        // Sold seats stay flatter/matter so available upholstery stands out naturally
+        roughnessOffsets[i] = v.roughnessOffset + (isSoldOrDisabled ? 0.22 : 0);
 
         dummy.position.set(sx, t.y + 0.34 + liftY, sz);
         dummy.rotation.set(0.04 + v.cushionTiltJitter, yaw, 0);
@@ -934,8 +972,8 @@ function PhotorealisticSeats({
       true
     );
 
-    // Populate shared pedestals, worn-leather armrests, cup-holder rings, and contact-shadow AO planes
-    if (pedRef.current && armLRef.current && armRRef.current && cupRef.current && aoRef.current) {
+    // Populate shared pedestals, worn-leather armrests, cup-holder rings, contact AO, and crest indicators
+    if (pedRef.current && armLRef.current && armRRef.current && cupRef.current && aoRef.current && crestRef.current) {
       const armRoughOffsets = new Float32Array(seats.length);
       const armTint = new THREE.Color();
 
@@ -945,9 +983,11 @@ function PhotorealisticSeats({
         const isVip = seat.seatType === 'vip';
         const isMine = seat.status === 'mine';
         const isHovered = seat.id === hoveredSeatId;
+        const isFocused = seat.id === focusedSeatId;
         const liftY = isMine ? 0.065 : isHovered ? 0.035 : 0;
         const widthScale = isVip ? 1.15 : seat.seatType === 'accessible' ? 0.94 : 1.0;
         const depthScale = isVip ? 1.1 : 1.0;
+        const backScale = isVip ? 1.12 : 1.0;
         const armOffset = 0.34 * widthScale;
 
         const yaw = t.rotationY + v.yawJitter;
@@ -991,6 +1031,17 @@ function PhotorealisticSeats({
         dummy.scale.set(widthScale, depthScale, 1);
         dummy.updateMatrix();
         aoRef.current!.setMatrixAt(i, dummy.matrix);
+
+        // Sleek recessed headrest-crest status indicator bar (instantly readable from rear & front angles)
+        localOffset
+          .set(0, 0.64 * backScale + (isVip ? 0.125 : 0.105), 0.32 * depthScale + 0.015)
+          .applyAxisAngle(UP_AXIS, yaw);
+        dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
+        dummy.rotation.set(-0.12 + v.reclineJitter * 0.7, yaw, 0);
+        dummy.scale.set(isVip ? 1.14 : 1.0, 1, 1);
+        dummy.updateMatrix();
+        crestRef.current!.setMatrixAt(i, dummy.matrix);
+        crestRef.current!.setColorAt(i, getCrestIndicatorColor(seat, isHovered, isFocused));
       });
 
       geos.arm.setAttribute('aRoughnessOffset', new THREE.InstancedBufferAttribute(armRoughOffsets, 1));
@@ -1000,8 +1051,10 @@ function PhotorealisticSeats({
       armRRef.current.instanceMatrix.needsUpdate = true;
       cupRef.current.instanceMatrix.needsUpdate = true;
       aoRef.current.instanceMatrix.needsUpdate = true;
+      crestRef.current.instanceMatrix.needsUpdate = true;
       if (armLRef.current.instanceColor) armLRef.current.instanceColor.needsUpdate = true;
       if (armRRef.current.instanceColor) armRRef.current.instanceColor.needsUpdate = true;
+      if (crestRef.current.instanceColor) crestRef.current.instanceColor.needsUpdate = true;
       armLRef.current.computeBoundingBox();
       armRRef.current.computeBoundingBox();
       armLRef.current.computeBoundingSphere();
@@ -1141,6 +1194,11 @@ function PhotorealisticSeats({
         {...allHandlers}
       />
       <instancedMesh ref={cupRef} args={[geos.cupRing, chromeRingMat, seats.length]} />
+      <instancedMesh
+        ref={crestRef}
+        args={[geos.crestBar, crestBarMat, seats.length]}
+        raycast={() => null}
+      />
 
       {/* Subtle warm floor halo under buyer's chosen seats */}
       {selectedTransforms.map(({ seat, transform }) => (

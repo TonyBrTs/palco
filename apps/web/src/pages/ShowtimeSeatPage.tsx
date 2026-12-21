@@ -412,9 +412,24 @@ export function ShowtimeSeatPage() {
         <div className="pointer-events-none absolute bottom-3 inset-x-3 z-20 flex flex-col items-center gap-1.5">
           {!focusedSeat ? (
             <>
-              <p className="rounded-full bg-[#0c0d13]/72 backdrop-blur-md border border-white/10 px-3.5 py-1 text-[11px] text-[var(--text-secondary)]">
-                Toca cualquier campo para ver la vista 360° desde ese asiento y apartarlo
-              </p>
+              <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-full bg-[#0c0d13]/82 backdrop-blur-md border border-white/12 px-4 py-1 text-[11px] text-[var(--text-secondary)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-3.5 rounded-full bg-[#5bc496]" aria-hidden="true" />
+                  Disponible
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-3.5 rounded-full bg-[#dc7f92]" aria-hidden="true" />
+                  VIP
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-3.5 rounded-full bg-[#f5c062]" aria-hidden="true" />
+                  Tu selección
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-3.5 rounded-full bg-[#15171e] border border-white/25" aria-hidden="true" />
+                  Ocupado
+                </span>
+              </div>
               <div
                 className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-[#0e1017]/88 backdrop-blur-md border border-white/15 p-1.5 shadow-2xl"
                 role="group"
