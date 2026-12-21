@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.js';
 import { CatalogPage } from './pages/CatalogPage.js';
+import { ShowtimeSeatPage } from './pages/ShowtimeSeatPage.js';
 
 function PlaceholderRoute({ title }: { title: string }) {
   return (
@@ -20,7 +21,7 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<CatalogPage />} />
-        <Route path="/funcion/:showtimeId" element={<PlaceholderRoute title="Sala 3D" />} />
+        <Route path="/funcion/:showtimeId" element={<ShowtimeSeatPage />} />
         <Route path="/checkout/:showtimeId" element={<PlaceholderRoute title="Resumen y pago" />} />
         <Route path="/entrada" element={<PlaceholderRoute title="Buscar entrada" />} />
         <Route path="/entrada/:code" element={<PlaceholderRoute title="Entrada digital" />} />
