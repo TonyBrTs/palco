@@ -1,7 +1,6 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
 import type { HallLayoutConfig, SeatWithStatus } from '@palco/shared';
-import type { HallZone } from './hallZones.js';
-import { TheaterScene3D, type ViewLevel } from './TheaterScene3D.js';
+import { TheaterScene3D, type CinemaViewAngle } from './TheaterScene3D.js';
 
 let cachedWebGlSupport: boolean | null = null;
 
@@ -64,13 +63,8 @@ interface TheaterCanvasWrapperProps {
   hallName: string;
   movieTitle: string;
   seats: SeatWithStatus[];
-  zones: HallZone[];
-  level: ViewLevel;
-  activeZoneId: string | null;
+  viewAngle: CinemaViewAngle;
   focusedSeatId: number | null;
-  hoveredZoneId: string | null;
-  onZoneHover: (zone: HallZone | null) => void;
-  onZoneSelect: (zone: HallZone) => void;
   onSeatHover: (seat: SeatWithStatus | null) => void;
   onSeatSelect: (seat: SeatWithStatus) => void;
   fallback2D: ReactNode;
@@ -111,13 +105,8 @@ export function TheaterCanvasWrapper(props: TheaterCanvasWrapperProps) {
         hallName={props.hallName}
         movieTitle={props.movieTitle}
         seats={props.seats}
-        zones={props.zones}
-        level={props.level}
-        activeZoneId={props.activeZoneId}
+        viewAngle={props.viewAngle}
         focusedSeatId={props.focusedSeatId}
-        hoveredZoneId={props.hoveredZoneId}
-        onZoneHover={props.onZoneHover}
-        onZoneSelect={props.onZoneSelect}
         onSeatHover={props.onSeatHover}
         onSeatSelect={props.onSeatSelect}
         onContextLost={() => setContextLost(true)}
