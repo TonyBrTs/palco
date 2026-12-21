@@ -102,9 +102,45 @@ describe('Fastify REST API & WebSocket live sync', () => {
       body: JSON.stringify({ sessionId: sessionA, seatId: freeSeat.id }),
     });
     expect(holdA.status).toBe(200);
-    await heldEventPromise;
+    const heldEvent = await heldEventPromise;
+    expect(heldEvent.type).toBe('seats:updated');
+    if (heldEvent.type === 'seats:updated') {
+      // Critical security check: raw sessionId must NEVER leak over WebSocket
+      expect('heldBySessionId' in heldEvent.changes[0]).toBe(false);
+    }
 
-    // Concurrent session B rejected with 409
+    // Parallel race on a second free seat: Promise.all -> exactly 1 x 200 and 1 x 409
+    const raceSeat = seatsPayload.seats.find((s) => s.status === 'available' && s.id !== freeSeat.id)!;
+    const [raceRes1, raceRes2] = await Promise.all([
+      fetch(`${address}/api/showtimes/${showtimeId}/holds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sessionA, seatId: raceSeat.id }),
+      }),
+      fetch(`${address}/api/showtimes/${showtimeId}/holds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sessionB, seatId: raceSeat.id }),
+      }),
+    ]);
+    expect([raceRes1.status, raceRes2.status].sort()).toEqual([200, 409]);
+
+    // Release the raced seat via X-Session-Id header (not query string) and confirm WS available broadcast
+    const winnerSession = raceRes1.status === 200 ? sessionA : sessionB;
+    const releasedPromise = waitForWsEvent(
+      ws,
+      (e) =>
+        e.type === 'seats:updated' &&
+        e.changes.some((c) => c.seatId === raceSeat.id && c.status === 'available')
+    );
+    const delRes = await fetch(`${address}/api/showtimes/${showtimeId}/holds/${raceSeat.id}`, {
+      method: 'DELETE',
+      headers: { 'X-Session-Id': winnerSession },
+    });
+    expect(delRes.status).toBe(200);
+    await releasedPromise;
+
+    // Concurrent session B rejected with 409 on first held seat
     const holdB = await fetch(`${address}/api/showtimes/${showtimeId}/holds`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -112,7 +148,21 @@ describe('Fastify REST API & WebSocket live sync', () => {
     });
     expect(holdB.status).toBe(409);
 
-    // 4. Confirm reservation -> broadcasts sold
+    // 4. Simulated payment failure returns 402 and preserves hold; retry confirms reservation
+    const declinedRes = await fetch(`${address}/api/reservations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        showtimeId,
+        sessionId: sessionA,
+        buyerName: 'Sofía Solís',
+        buyerEmail: 'Sofia@Example.com',
+        seats: [{ seatId: freeSeat.id, ticketType: 'general' }],
+        simulateFailure: true,
+      }),
+    });
+    expect(declinedRes.status).toBe(402);
+
     const soldEventPromise = waitForWsEvent(
       ws,
       (e) =>
@@ -137,9 +187,12 @@ describe('Fastify REST API & WebSocket live sync', () => {
     expect(reservation.accessToken).toBeTruthy();
     await soldEventPromise;
 
-    // 5. Ticket access boundary & QR verify
+    // 5. Ticket access boundary (missing & wrong token -> 403) & QR verify (valid + tampered)
     const unauthRes = await fetch(`${address}/api/reservations/${reservation.code}`);
     expect(unauthRes.status).toBe(403);
+
+    const wrongTokenRes = await fetch(`${address}/api/reservations/${reservation.code}?t=invalid-token`);
+    expect(wrongTokenRes.status).toBe(403);
 
     const authRes = await fetch(
       `${address}/api/reservations/${reservation.code}?t=${encodeURIComponent(reservation.accessToken!)}`
@@ -162,6 +215,14 @@ describe('Fastify REST API & WebSocket live sync', () => {
     const verifyBody = (await verifyRes.json()) as Record<string, unknown>;
     expect(verifyBody.valid).toBe(true);
     expect('buyerEmail' in verifyBody).toBe(false);
+
+    const tamperedSig = (reservation.qrSignature[0] === 'a' ? 'b' : 'a') + reservation.qrSignature.slice(1);
+    const tamperedRes = await fetch(
+      `${address}/api/reservations/${reservation.code}/verify?sig=${encodeURIComponent(tamperedSig)}`
+    );
+    expect(tamperedRes.status).toBe(200);
+    const tamperedBody = (await tamperedRes.json()) as Record<string, unknown>;
+    expect(tamperedBody.valid).toBe(false);
 
     ws.close();
   });

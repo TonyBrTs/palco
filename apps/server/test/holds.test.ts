@@ -151,4 +151,50 @@ describe('atomic seat hold service', () => {
     );
     db.close();
   });
+
+  it('returns sibling expired seat IDs purged during acquireSeatHold so WS can broadcast them', () => {
+    const { db, showtimeId, baseNow } = createSeededDb();
+    const state = getShowtimeSeats(db, showtimeId, null, baseNow);
+    const available = state.seats.filter((s) => s.status === 'available');
+    const sessionA = '11111111-1111-4111-8111-111111111111';
+    const sessionB = '22222222-2222-4222-8222-222222222222';
+
+    acquireSeatHold(db, { showtimeId, seatId: available[0].id, sessionId: sessionA, nowMs: baseNow });
+    acquireSeatHold(db, { showtimeId, seatId: available[1].id, sessionId: sessionA, nowMs: baseNow });
+
+    const afterExpiry = baseNow + (HOLD_TTL_SECONDS + 2) * 1000;
+    const holdB = acquireSeatHold(db, {
+      showtimeId,
+      seatId: available[0].id,
+      sessionId: sessionB,
+      nowMs: afterExpiry,
+    });
+
+    expect(holdB.purgedSeatIds).toEqual([available[1].id]);
+    db.close();
+  });
+
+  it('rejects holding seats for a showtime that has already started', () => {
+    const { db, showtimeId, baseNow } = createSeededDb();
+    const showtime = db.prepare('SELECT starts_at FROM showtimes WHERE id = ?').get(showtimeId) as {
+      starts_at: string;
+    };
+    const state = getShowtimeSeats(db, showtimeId, null, baseNow);
+    const freeSeat = state.seats.find((s) => s.status === 'available')!;
+    const afterStart = Date.parse(showtime.starts_at) + 60_000;
+
+    try {
+      acquireSeatHold(db, {
+        showtimeId,
+        seatId: freeSeat.id,
+        sessionId: '11111111-1111-4111-8111-111111111111',
+        nowMs: afterStart,
+      });
+      expect.fail('Expected SHOWTIME_STARTED error');
+    } catch (err) {
+      expect(err).toBeInstanceOf(HoldError);
+      expect((err as HoldError).httpStatus).toBe(409);
+    }
+    db.close();
+  });
 });

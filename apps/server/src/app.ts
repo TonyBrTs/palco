@@ -50,7 +50,14 @@ function parsePositiveInt(raw: string): number | null {
 
 export async function buildServer(options: BuildServerOptions = {}): Promise<BuiltServer> {
   const dbPath = options.dbPath ?? ':memory:';
-  const qrSecret = options.qrSecret ?? process.env.PALCO_QR_SECRET ?? 'palco-local-dev-qr-secret-change-in-prod';
+  const envSecret = process.env.PALCO_QR_SECRET?.trim();
+  if (!options.qrSecret && !envSecret && process.env.NODE_ENV === 'production') {
+    throw new Error('PALCO_QR_SECRET es obligatorio en producción.');
+  }
+  const qrSecret = options.qrSecret ?? envSecret ?? 'palco-local-dev-qr-secret-change-in-prod';
+  if (!options.qrSecret && !envSecret && options.logger) {
+    console.warn('[Palco] Usando clave QR de desarrollo local; configura PALCO_QR_SECRET en producción.');
+  }
   const cleanupIntervalMs = options.cleanupIntervalMs ?? 5000;
   const paymentProvider = options.paymentProvider ?? new SimulatedPaymentProvider();
 
@@ -59,8 +66,18 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   seedIfEmpty(db);
 
   const app = Fastify({ logger: options.logger ?? false });
+  const allowedOrigins = (process.env.PALCO_CORS_ORIGINS ?? 'http://127.0.0.1:5173,http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
   await app.register(cors, {
-    origin: true,
+    origin: (origin, cb) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        cb(null, true);
+      } else {
+        cb(null, false);
+      }
+    },
     methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
   });
 
@@ -149,17 +166,24 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
       sessionId: parsed.data.sessionId,
     });
 
-    hub.broadcastSeatsUpdated(showtimeId, [
+    const changes: Array<{ seatId: number; status: 'available' | 'held'; expiresAt?: string }> = [
+      ...result.purgedSeatIds.map((expiredSeatId) => ({
+        seatId: expiredSeatId,
+        status: 'available' as const,
+      })),
       {
         seatId: result.seatId,
-        status: 'held',
-        heldBySessionId: parsed.data.sessionId,
+        status: 'held' as const,
         expiresAt: result.expiresAt,
       },
-    ]);
+    ];
+    hub.broadcastSeatsUpdated(showtimeId, changes);
 
     return {
-      ...result,
+      seatId: result.seatId,
+      seatCode: result.seatCode,
+      expiresAt: result.expiresAt,
+      heldSeatIds: result.heldSeatIds,
       serverTime: new Date().toISOString(),
     };
   });

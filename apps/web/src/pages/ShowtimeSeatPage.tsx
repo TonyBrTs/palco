@@ -14,7 +14,7 @@ import { SeatMap2D } from '../components/theater/SeatMap2D.js';
 import { TheaterCanvasWrapper } from '../components/theater/TheaterCanvasWrapper.js';
 import type { CameraPreset } from '../components/theater/TheaterScene3D.js';
 import { ApiError, api } from '../lib/api.js';
-import { formatCostaRicaDateLong, formatCostaRicaTime, getSessionId } from '../lib/session.js';
+import { formatCostaRicaDateLong, formatCostaRicaTime } from '../lib/session.js';
 import { useShowtimeSocket } from '../lib/useShowtimeSocket.js';
 
 export function ShowtimeSeatPage() {
@@ -34,8 +34,6 @@ export function ShowtimeSeatPage() {
   const [hoveredSeat, setHoveredSeat] = useState<SeatWithStatus | null>(null);
   const [pendingSeatId, setPendingSeatId] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
-
-  const sessionId = useMemo(() => getSessionId(), []);
 
   const loadShowtime = useCallback(async () => {
     if (!validId) {
@@ -79,9 +77,9 @@ export function ShowtimeSeatPage() {
           if (change.status === 'available') {
             return { ...seat, status: 'available' as const };
           }
-          if (change.heldBySessionId === sessionId) {
-            if (change.expiresAt) nextExpiresAt = change.expiresAt;
-            return { ...seat, status: 'mine' as const };
+          // Preserve locally confirmed 'mine' seats; other clients' holds appear as 'held'
+          if (seat.status === 'mine') {
+            return seat;
           }
           return { ...seat, status: 'held' as const };
         });
@@ -98,7 +96,7 @@ export function ShowtimeSeatPage() {
         };
       });
     },
-    [validId, sessionId]
+    [validId]
   );
 
   const socketState = useShowtimeSocket(validId, handleWsEvent, () => {

@@ -217,4 +217,59 @@ describe('catalog, simulated payment, reservations & HMAC QR', () => {
     expect(retry.status).toBe('confirmed');
     db.close();
   });
+
+  it('detects hold expiry occurring during an async payment charge using fresh post-payment time', async () => {
+    const { db, baseNow } = setup();
+    const showtime = db.prepare('SELECT id FROM showtimes ORDER BY id LIMIT 1').get() as { id: number };
+    const state = getShowtimeSeats(db, showtime.id, null, baseNow);
+    const seat = state.seats.find((s) => s.status === 'available')!;
+    const sessionId = '11111111-1111-4111-8111-111111111111';
+
+    acquireSeatHold(db, { showtimeId: showtime.id, seatId: seat.id, sessionId, nowMs: baseNow });
+
+    let clockMs = baseNow + (HOLD_TTL_SECONDS - 1) * 1000; // 1s left before payment
+    const slowPayment = {
+      name: 'slow-sim',
+      async charge() {
+        clockMs += 5_000; // payment took 5s -> hold expired mid-flight
+        return { ok: true as const, paymentRef: 'SLOW-1' };
+      },
+    };
+
+    try {
+      await createReservation(
+        db,
+        slowPayment,
+        TEST_SECRET,
+        {
+          showtimeId: showtime.id,
+          sessionId,
+          buyerName: 'Elena Mora',
+          buyerEmail: 'elena@example.com',
+          seats: [{ seatId: seat.id, ticketType: 'general' }],
+          simulateFailure: false,
+        },
+        () => clockMs
+      );
+      expect.fail('Expected HOLD_EXPIRED after slow payment');
+    } catch (err) {
+      expect(err).toBeInstanceOf(ReservationError);
+      expect((err as ReservationError).code).toBe('HOLD_EXPIRED');
+      expect((err as ReservationError).httpStatus).toBe(409);
+    }
+    db.close();
+  });
+
+  it('excludes already-started showtimes from listMovies', () => {
+    const { db } = setup();
+    const lastShowtime = db
+      .prepare('SELECT MAX(starts_at) AS max_start FROM showtimes')
+      .get() as { max_start: string };
+    const farFuture = Date.parse(lastShowtime.max_start) + 60_000;
+    const movies = listMovies(db, {}, farFuture);
+    for (const m of movies) {
+      expect(m.showtimes).toHaveLength(0);
+    }
+    db.close();
+  });
 });

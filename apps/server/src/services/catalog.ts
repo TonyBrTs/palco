@@ -55,9 +55,10 @@ function queryMoviesWithShowtimes(
         (SELECT COUNT(*) FROM seat_holds sh WHERE sh.showtime_id = st.id AND sh.expires_at > ?) AS held_seats
        FROM showtimes st
        JOIN halls h ON h.id = st.hall_id
+       WHERE st.starts_at > ?
        ORDER BY st.starts_at ASC`
     )
-    .all(nowIso) as Array<Record<string, unknown>>;
+    .all(nowIso, nowIso) as Array<Record<string, unknown>>;
 
   const byMovie = new Map<number, ShowtimeSummary[]>();
   for (const row of showtimeRows) {

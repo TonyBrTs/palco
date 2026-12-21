@@ -32,7 +32,10 @@ export function useShowtimeSocket(
       ws = new WebSocket(url);
 
       ws.onopen = () => {
-        if (disposed) return;
+        if (disposed) {
+          ws?.close();
+          return;
+        }
         const wasReconnect = hasConnectedOnce;
         hasConnectedOnce = true;
         attempt = 0;
@@ -43,6 +46,7 @@ export function useShowtimeSocket(
       };
 
       ws.onmessage = (evt) => {
+        if (disposed) return;
         try {
           const parsed = JSON.parse(String(evt.data)) as WsServerEvent;
           onEventRef.current(parsed);
@@ -60,7 +64,9 @@ export function useShowtimeSocket(
       };
 
       ws.onerror = () => {
-        ws?.close();
+        if (!disposed && ws?.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
       };
     };
 
@@ -71,7 +77,7 @@ export function useShowtimeSocket(
       if (reconnectTimer !== null) {
         window.clearTimeout(reconnectTimer);
       }
-      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
         ws.close();
       }
     };

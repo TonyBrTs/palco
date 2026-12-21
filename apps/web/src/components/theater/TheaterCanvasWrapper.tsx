@@ -1,15 +1,29 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
 import type { HallLayoutConfig, SeatWithStatus } from '@palco/shared';
 import { TheaterScene3D, type CameraPreset } from './TheaterScene3D.js';
 
-function detectWebGlSupport(): boolean {
+let cachedWebGlSupport: boolean | null = null;
+
+function detectWebGlSupportOnce(): boolean {
+  if (cachedWebGlSupport !== null) return cachedWebGlSupport;
   try {
+    if (typeof window === 'undefined' || !window.WebGLRenderingContext) {
+      cachedWebGlSupport = false;
+      return false;
+    }
     const canvas = document.createElement('canvas');
-    return Boolean(
-      window.WebGLRenderingContext &&
-        (canvas.getContext('webgl2') || canvas.getContext('webgl'))
-    );
+    const gl =
+      (canvas.getContext('webgl2') as WebGL2RenderingContext | null) ??
+      (canvas.getContext('webgl') as WebGLRenderingContext | null);
+    if (!gl) {
+      cachedWebGlSupport = false;
+      return false;
+    }
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    cachedWebGlSupport = true;
+    return true;
   } catch {
+    cachedWebGlSupport = false;
     return false;
   }
 }
@@ -56,13 +70,16 @@ interface TheaterCanvasWrapperProps {
 }
 
 export function TheaterCanvasWrapper(props: TheaterCanvasWrapperProps) {
-  const webglAvailable = detectWebGlSupport();
+  const [contextLost, setContextLost] = useState(false);
+  const webglAvailable = detectWebGlSupportOnce();
 
-  if (!webglAvailable) {
+  if (!webglAvailable || contextLost) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-3 p-3">
         <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-3 text-xs text-[var(--text-secondary)]">
-          Tu navegador no tiene WebGL activo para la vista 3D. Mostrando el mapa 2D sincronizado en tiempo real.
+          {contextLost
+            ? 'El contexto gráfico 3D se interrumpió. Mostrando el mapa 2D sincronizado en tiempo real.'
+            : 'Tu navegador no tiene WebGL activo para la vista 3D. Mostrando el mapa 2D sincronizado en tiempo real.'}
         </div>
         {props.fallback2D}
       </div>
@@ -72,7 +89,7 @@ export function TheaterCanvasWrapper(props: TheaterCanvasWrapperProps) {
   return (
     <CanvasErrorBoundary
       fallback={
-        <div className="space-y-3">
+        <div className="space-y-3 p-3">
           <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-3 text-xs text-[var(--text-secondary)]">
             No pudimos iniciar el visor 3D en este dispositivo. Puedes escoger tus campos en el mapa 2D.
           </div>
@@ -90,6 +107,7 @@ export function TheaterCanvasWrapper(props: TheaterCanvasWrapperProps) {
         povSeatId={props.povSeatId}
         onSeatClick={props.onSeatClick}
         onSeatHover={props.onSeatHover}
+        onContextLost={() => setContextLost(true)}
       />
     </CanvasErrorBoundary>
   );

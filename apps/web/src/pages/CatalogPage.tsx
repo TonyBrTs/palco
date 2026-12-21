@@ -67,8 +67,12 @@ export function CatalogPage() {
       const data = await api.getMovies();
       setAllMovies(data.movies);
       setServerTime(data.serverTime);
-      const todayKey = toCostaRicaDateKey(data.serverTime);
-      setSelectedDate((prev) => prev || todayKey);
+      const firstAvailableDate = data.movies
+        .flatMap((m) => m.showtimes)
+        .map((st) => toCostaRicaDateKey(st.startsAt))
+        .sort()[0];
+      const defaultDate = firstAvailableDate ?? toCostaRicaDateKey(data.serverTime);
+      setSelectedDate((prev) => prev || defaultDate);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos cargar la cartelera.');
     } finally {

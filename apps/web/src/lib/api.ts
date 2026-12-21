@@ -67,16 +67,16 @@ export const api = {
   },
 
   releaseHold(showtimeId: number, seatId: number): Promise<{ released: boolean; seatId: number }> {
-    const sid = encodeURIComponent(getSessionId());
-    return requestJson(`/api/showtimes/${showtimeId}/holds/${seatId}?sessionId=${sid}`, {
+    return requestJson(`/api/showtimes/${showtimeId}/holds/${seatId}`, {
       method: 'DELETE',
+      headers: { 'X-Session-Id': getSessionId() },
     });
   },
 
   releaseAllHolds(showtimeId: number): Promise<{ releasedSeatIds: number[] }> {
-    const sid = encodeURIComponent(getSessionId());
-    return requestJson(`/api/showtimes/${showtimeId}/holds?sessionId=${sid}`, {
+    return requestJson(`/api/showtimes/${showtimeId}/holds`, {
       method: 'DELETE',
+      headers: { 'X-Session-Id': getSessionId() },
     });
   },
 

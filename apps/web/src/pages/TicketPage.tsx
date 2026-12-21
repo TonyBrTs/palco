@@ -29,11 +29,13 @@ export function TicketPage() {
 
   const fetchTicket = useCallback(async () => {
     if (!code) {
+      setReservation(null);
       setError('Código de entrada inválido.');
       setLoading(false);
       return;
     }
 
+    setReservation(null);
     setLoading(true);
     setError(null);
     setNeedsEmailUnlock(false);
@@ -53,12 +55,16 @@ export function TicketPage() {
   }, [code, token]);
 
   useEffect(() => {
-    if (reservation && reservation.code === code.toUpperCase()) {
+    const normalizedCode = code.trim().toUpperCase();
+    if (token && navState?.reservation?.code === normalizedCode) {
+      setReservation(navState.reservation);
+      setNeedsEmailUnlock(false);
+      setError(null);
       setLoading(false);
       return;
     }
     void fetchTicket();
-  }, [code, fetchTicket, reservation]);
+  }, [code, token, navState, fetchTicket]);
 
   useEffect(() => {
     if (!reservation) return;
@@ -169,7 +175,7 @@ export function TicketPage() {
         />
       )}
 
-      {!loading && reservation && (
+      {!loading && !needsEmailUnlock && !error && reservation && (
         <div className="mx-auto max-w-3xl space-y-6">
           <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>

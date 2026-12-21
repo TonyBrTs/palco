@@ -57,11 +57,15 @@ function loadHeldSeatsForCheckout(
   nowIso: string
 ): { basePriceCrc: number; seats: SeatHoldSnapshot[]; totalCrc: number } {
   const showtime = db
-    .prepare('SELECT id, base_price_crc FROM showtimes WHERE id = ?')
-    .get(showtimeId) as { id: number; base_price_crc: number } | undefined;
+    .prepare('SELECT id, base_price_crc, starts_at FROM showtimes WHERE id = ?')
+    .get(showtimeId) as { id: number; base_price_crc: number; starts_at: string } | undefined;
 
   if (!showtime) {
     throw new ReservationError('NOT_FOUND', 404, 'La función solicitada no existe.');
+  }
+
+  if (String(showtime.starts_at) <= nowIso) {
+    throw new ReservationError('HOLD_EXPIRED', 409, 'Esta función ya comenzó y no admite compras.');
   }
 
   // Deduplicate requested seat IDs
@@ -238,9 +242,10 @@ export async function createReservation(
   paymentProvider: PaymentProvider,
   qrSecret: string,
   input: CreateReservationInput,
-  nowMs: number = Date.now()
+  nowProvider: number | (() => number) = Date.now
 ): Promise<ReservationDetail> {
-  const nowIso = new Date(nowMs).toISOString();
+  const getNowMs = typeof nowProvider === 'function' ? nowProvider : () => nowProvider;
+  const nowIso = new Date(getNowMs()).toISOString();
   const normalizedEmail = input.buyerEmail.trim().toLowerCase();
   const normalizedName = input.buyerName.trim();
 
@@ -266,9 +271,9 @@ export async function createReservation(
     throw new ReservationError('PAYMENT_DECLINED', 402, chargeResult.reason);
   }
 
-  // Step 3: Atomically re-verify holds and commit reservation + sold seats
+  // Step 3: Atomically re-verify holds using fresh post-payment timestamp and commit reservation
   const committedCode = withImmediateTransaction(db, () => {
-    const commitIso = new Date(nowMs).toISOString();
+    const commitIso = new Date(getNowMs()).toISOString();
     const verified = loadHeldSeatsForCheckout(
       db,
       input.showtimeId,

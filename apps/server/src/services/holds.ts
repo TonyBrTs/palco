@@ -12,6 +12,7 @@ import { withImmediateTransaction, type DatabaseSync } from '../db/connection.js
 
 export type HoldErrorCode =
   | 'SHOWTIME_NOT_FOUND'
+  | 'SHOWTIME_STARTED'
   | 'SEAT_NOT_FOUND'
   | 'SEAT_UNAVAILABLE'
   | 'MAX_SEATS_EXCEEDED';
@@ -171,18 +172,28 @@ export function getShowtimeSeats(
 export function acquireSeatHold(
   db: DatabaseSync,
   params: { showtimeId: number; seatId: number; sessionId: string; nowMs?: number }
-): { seatId: number; seatCode: string; expiresAt: string; heldSeatIds: number[] } {
+): {
+  seatId: number;
+  seatCode: string;
+  expiresAt: string;
+  heldSeatIds: number[];
+  purgedSeatIds: number[];
+} {
   const { showtimeId, seatId, sessionId } = params;
   const nowMs = params.nowMs ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
 
   return withImmediateTransaction(db, () => {
     const showtime = db
-      .prepare('SELECT id, hall_id FROM showtimes WHERE id = ?')
-      .get(showtimeId) as { id: number; hall_id: number } | undefined;
+      .prepare('SELECT id, hall_id, starts_at FROM showtimes WHERE id = ?')
+      .get(showtimeId) as { id: number; hall_id: number; starts_at: string } | undefined;
 
     if (!showtime) {
       throw new HoldError('SHOWTIME_NOT_FOUND', 404, 'La función solicitada no existe.');
+    }
+
+    if (String(showtime.starts_at) <= nowIso) {
+      throw new HoldError('SHOWTIME_STARTED', 409, 'Esta función ya comenzó y no admite nuevas reservas.');
     }
 
     const seat = db
@@ -197,8 +208,16 @@ export function acquireSeatHold(
 
     const seatCode = `${seat.row_label}-${String(seat.col_number).padStart(2, '0')}`;
 
-    // Purge expired holds for this seat and for this session on this showtime
-    db.prepare('DELETE FROM seat_holds WHERE showtime_id = ? AND expires_at <= ?').run(showtimeId, nowIso);
+    // Collect and purge expired holds so sibling expired seats can be broadcast as available
+    const expiredRows = db
+      .prepare('SELECT seat_id FROM seat_holds WHERE showtime_id = ? AND expires_at <= ?')
+      .all(showtimeId, nowIso) as Array<{ seat_id: number }>;
+    const purgedSeatIds = expiredRows
+      .map((r) => Number(r.seat_id))
+      .filter((id) => id !== seatId);
+    if (expiredRows.length > 0) {
+      db.prepare('DELETE FROM seat_holds WHERE showtime_id = ? AND expires_at <= ?').run(showtimeId, nowIso);
+    }
 
     const sold = db
       .prepare('SELECT id FROM reservation_seats WHERE showtime_id = ? AND seat_id = ?')
@@ -222,6 +241,7 @@ export function acquireSeatHold(
           seatCode,
           expiresAt: existingSeatHold.expires_at,
           heldSeatIds: mySeats.map((r) => Number(r.seat_id)),
+          purgedSeatIds,
         };
       }
       throw new HoldError(
@@ -232,7 +252,7 @@ export function acquireSeatHold(
     }
 
     const currentSessionHolds = db
-      .prepare('SELECT seat_id, expires_at FROM seat_holds WHERE showtime_id = ? AND session_id = ? ORDER BY created_at ASC')
+      .prepare('SELECT seat_id, expires_at FROM seat_holds WHERE showtime_id = ? AND session_id = ? ORDER BY expires_at ASC')
       .all(showtimeId, sessionId) as Array<{ seat_id: number; expires_at: string }>;
 
     if (currentSessionHolds.length >= MAX_SEATS_PER_ORDER) {
@@ -255,7 +275,7 @@ export function acquireSeatHold(
     ).run(showtimeId, seatId, sessionId, nowIso, expiresAt);
 
     const heldSeatIds = [...currentSessionHolds.map((h) => Number(h.seat_id)), seatId];
-    return { seatId, seatCode, expiresAt, heldSeatIds };
+    return { seatId, seatCode, expiresAt, heldSeatIds, purgedSeatIds };
   });
 }
 

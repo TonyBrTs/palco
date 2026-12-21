@@ -161,7 +161,6 @@ export interface QrVerifyResponse {
 export interface WsSeatChange {
   seatId: number;
   status: 'available' | 'held' | 'sold';
-  heldBySessionId?: string;
   expiresAt?: string;
 }
 
