@@ -17,6 +17,13 @@ import { ApiError, api } from '../lib/api.js';
 import { formatCostaRicaDateLong, formatCostaRicaTime } from '../lib/session.js';
 import { useShowtimeSocket } from '../lib/useShowtimeSocket.js';
 
+const CAMERA_VIEWS: Array<{ id: CameraPreset; label: string; hint: string }> = [
+  { id: 'panoramic', label: 'Panorámica', hint: 'Vista amplia desde la parte alta' },
+  { id: 'aerial', label: 'Vista aérea', hint: 'Ideal para elegir campos rápido' },
+  { id: 'vip', label: 'Zona VIP', hint: 'Enfoque en filas VIP' },
+  { id: 'front', label: 'Desde pantalla', hint: 'Mirando hacia la gradería' },
+];
+
 export function ShowtimeSeatPage() {
   const { showtimeId: rawId } = useParams();
   const navigate = useNavigate();
@@ -29,7 +36,7 @@ export function ShowtimeSeatPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('overview');
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('panoramic');
   const [povSeatId, setPovSeatId] = useState<number | null>(null);
   const [hoveredSeat, setHoveredSeat] = useState<SeatWithStatus | null>(null);
   const [pendingSeatId, setPendingSeatId] = useState<number | null>(null);
@@ -77,7 +84,6 @@ export function ShowtimeSeatPage() {
           if (change.status === 'available') {
             return { ...seat, status: 'available' as const };
           }
-          // Preserve locally confirmed 'mine' seats; other clients' holds appear as 'held'
           if (seat.status === 'mine') {
             return seat;
           }
@@ -108,14 +114,23 @@ export function ShowtimeSeatPage() {
     [data]
   );
 
-  // If the seat currently used for POV is deselected or released, exit POV cleanly
-  useEffect(() => {
-    if (povSeatId && !mySeats.some((s) => s.id === povSeatId)) {
-      setPovSeatId(mySeats[0]?.id ?? null);
-    }
-  }, [mySeats, povSeatId]);
+  // Pick a prime center seat as POV preview when the user hasn't picked a seat yet
+  const previewCenterSeat = useMemo(() => {
+    if (!data || data.seats.length === 0) return null;
+    const midRow = Math.floor(data.hall.rowsCount / 2);
+    const midCol = Math.floor(data.hall.colsCount / 2);
+    return (
+      data.seats.find((s) => s.gridY === midRow && s.gridX === midCol) ??
+      data.seats[Math.floor(data.seats.length / 2)]
+    );
+  }, [data]);
 
-  // Allow Escape key to exit Seat POV mode cleanly
+  const activePovSeat = useMemo(
+    () => (povSeatId && data ? data.seats.find((s) => s.id === povSeatId) ?? null : null),
+    [povSeatId, data]
+  );
+
+  // Escape exits POV smoothly
   useEffect(() => {
     if (!povSeatId) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -223,6 +238,15 @@ export function ShowtimeSeatPage() {
     void loadShowtime();
   }, [loadShowtime]);
 
+  const handleCyclePov = (dir: -1 | 1) => {
+    if (mySeats.length <= 1 || !povSeatId) return;
+    const idx = mySeats.findIndex((s) => s.id === povSeatId);
+    const nextIdx = ((idx === -1 ? 0 : idx) + dir + mySeats.length) % mySeats.length;
+    setPovSeatId(mySeats[nextIdx].id);
+  };
+
+  const povTriggerSeat = mySeats[0] ?? previewCenterSeat;
+
   return (
     <Layout wide>
       {loading && <LoadingState message="Preparando la sala 3D y disponibilidad en vivo..." />}
@@ -251,7 +275,7 @@ export function ShowtimeSeatPage() {
                 <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">
                   {data.movie.title}
                 </h1>
-                <span className="rounded border border-[var(--border-strong)] bg-[var(--surface-2)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-gold)]">
+                <span className="rounded-md border border-[var(--border-strong)] bg-[var(--surface-2)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-gold)]">
                   {data.showtime.format}
                 </span>
               </div>
@@ -264,10 +288,9 @@ export function ShowtimeSeatPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Live WS badge */}
+            <div className="flex flex-wrap items-center gap-2.5">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
                   socketState === 'connected'
                     ? 'border-[#254d38] bg-[var(--status-ok-bg)] text-[#9ae0bb]'
                     : 'border-[#5a4526] bg-[#241d12] text-[#e6c48c]'
@@ -275,15 +298,16 @@ export function ShowtimeSeatPage() {
               >
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    socketState === 'connected' ? 'bg-[var(--status-ok)]' : 'bg-[var(--accent-gold)] animate-pulse'
+                    socketState === 'connected'
+                      ? 'bg-[var(--status-ok)]'
+                      : 'bg-[var(--accent-gold)] animate-pulse'
                   }`}
                 />
                 {socketState === 'connected' ? 'En vivo' : 'Reconectando...'}
               </span>
 
-              {/* 3D / 2D toggle */}
               <div
-                className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1"
+                className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-1"
                 role="group"
                 aria-label="Modo de vista de la sala"
               >
@@ -291,7 +315,7 @@ export function ShowtimeSeatPage() {
                   type="button"
                   aria-pressed={viewMode === '3d'}
                   onClick={() => setViewMode('3d')}
-                  className={`min-h-[44px] px-3.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-4 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     viewMode === '3d'
                       ? 'bg-[var(--accent-gold)] text-[var(--accent-gold-ink)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -306,7 +330,7 @@ export function ShowtimeSeatPage() {
                     setPovSeatId(null);
                     setViewMode('2d');
                   }}
-                  className={`min-h-[44px] px-3.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-4 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     viewMode === '2d'
                       ? 'bg-[var(--accent-gold)] text-[var(--accent-gold-ink)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -321,7 +345,7 @@ export function ShowtimeSeatPage() {
           {notice && (
             <div
               role="alert"
-              className={`rounded-lg border px-4 py-3 text-sm flex items-center justify-between gap-3 ${
+              className={`rounded-xl border px-4 py-3 text-sm flex items-center justify-between gap-3 ${
                 notice.kind === 'error'
                   ? 'border-[#6b3135] bg-[var(--status-error-bg)] text-[#f5c2c4]'
                   : 'border-[#5a4526] bg-[#211b12] text-[var(--text-primary)]'
@@ -342,138 +366,163 @@ export function ShowtimeSeatPage() {
           <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6 items-start">
             <div className="space-y-4">
               {viewMode === '3d' ? (
-                <div className="space-y-3">
-                  {/* Camera controls & POV toolbar */}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {(
-                        [
-                          { id: 'overview', label: 'Vista general' },
-                          { id: 'front', label: 'Desde frente' },
-                          { id: 'back', label: 'Desde atrás' },
-                        ] as const
-                      ).map((preset) => {
-                        const active = !povSeatId && cameraPreset === preset.id;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => {
-                              setPovSeatId(null);
-                              setCameraPreset(preset.id);
-                            }}
-                            className={`min-h-[44px] px-3.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
-                              active
-                                ? 'border-[var(--accent-gold)] bg-[#261f14] text-[var(--accent-gold)]'
-                                : 'border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        );
-                      })}
+                <div className="relative h-[470px] sm:h-[560px] lg:h-[600px] w-full overflow-hidden rounded-2xl border border-[var(--border-strong)]/80 bg-[#09090d] shadow-[0_18px_50px_rgba(0,0,0,0.55)]">
+                  <TheaterCanvasWrapper
+                    layout={data.hall.layout}
+                    rowsCount={data.hall.rowsCount}
+                    colsCount={data.hall.colsCount}
+                    movieTitle={data.movie.title}
+                    seats={data.seats}
+                    cameraPreset={cameraPreset}
+                    povSeatId={povSeatId}
+                    onSeatClick={handleSeatClick}
+                    onSeatHover={setHoveredSeat}
+                    fallback2D={
+                      <SeatMap2D
+                        layout={data.hall.layout}
+                        seats={data.seats}
+                        pendingSeatId={pendingSeatId}
+                        onSeatClick={handleSeatClick}
+                      />
+                    }
+                  />
+
+                  {/* Top floating HUD: active camera hint + hover seat badge */}
+                  <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 flex flex-wrap items-start justify-between gap-2">
+                    <div className="rounded-full bg-[#0f0f14]/82 backdrop-blur-md border border-white/10 px-3.5 py-1.5 text-xs text-[var(--text-secondary)]">
+                      {activePovSeat ? (
+                        <span>
+                          Vista desde el campo{' '}
+                          <strong className="font-mono-tabular text-[var(--accent-gold)]">
+                            {activePovSeat.code}
+                          </strong>{' '}
+                          · Arrastra suavemente para mirar hacia los lados
+                        </span>
+                      ) : (
+                        <span>
+                          <strong className="text-[var(--text-primary)]">
+                            {CAMERA_VIEWS.find((v) => v.id === cameraPreset)?.label}
+                          </strong>{' '}
+                          · Toca un campo para apartarlo o cambia de vista abajo
+                        </span>
+                      )}
                     </div>
 
-                    {povSeatId ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {mySeats.length > 1 && (
-                          <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                            <span>Campo POV:</span>
-                            <select
-                              value={povSeatId}
-                              onChange={(e) => setPovSeatId(Number(e.target.value))}
-                              className="min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-2.5 text-xs font-mono-tabular text-[var(--text-primary)]"
-                            >
-                              {mySeats.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.code}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setPovSeatId(null)}
-                          className="btn-primary text-xs py-2 px-3.5"
-                        >
-                          Volver a la vista de sala
-                        </button>
+                    {hoveredSeat && (
+                      <div className="rounded-full bg-[#111117]/92 backdrop-blur-md border border-[var(--accent-gold)]/50 px-3.5 py-1.5 text-xs flex items-center gap-2 shadow-lg">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{
+                            backgroundColor:
+                              hoveredSeat.status === 'mine'
+                                ? '#efb252'
+                                : hoveredSeat.status === 'sold'
+                                  ? '#454858'
+                                  : hoveredSeat.status === 'held'
+                                    ? '#755f3b'
+                                    : hoveredSeat.seatType === 'vip'
+                                      ? '#b53b57'
+                                      : hoveredSeat.seatType === 'accessible'
+                                        ? '#479ae6'
+                                        : '#61779e',
+                          }}
+                        />
+                        <span className="font-mono-tabular font-semibold text-[var(--accent-gold)]">
+                          {hoveredSeat.code}
+                        </span>
+                        <span className="text-[var(--text-secondary)]">
+                          {hoveredSeat.seatType === 'vip'
+                            ? 'VIP'
+                            : hoveredSeat.seatType === 'accessible'
+                              ? 'Accesible'
+                              : 'Estándar'}
+                        </span>
+                        <span className="font-mono-tabular font-medium text-[var(--text-primary)]">
+                          {hoveredSeat.status === 'sold'
+                            ? 'Ocupado'
+                            : hoveredSeat.status === 'held'
+                              ? 'Apartado'
+                              : formatCRC(hoveredSeat.priceCrc)}
+                        </span>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={mySeats.length === 0}
-                        onClick={() => mySeats[0] && setPovSeatId(mySeats[0].id)}
-                        className="btn-secondary text-xs min-h-[44px] py-2 px-3.5"
-                      >
-                        {mySeats.length > 0
-                          ? `Ver desde mi campo (${mySeats[0].code})`
-                          : 'Selecciona un campo para ver su vista POV'}
-                      </button>
                     )}
                   </div>
 
-                  {/* 3D Canvas stage */}
-                  <div className="relative h-[420px] sm:h-[520px] lg:h-[560px] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[#0b0b0e]">
-                    <TheaterCanvasWrapper
-                      layout={data.hall.layout}
-                      rowsCount={data.hall.rowsCount}
-                      colsCount={data.hall.colsCount}
-                      movieTitle={data.movie.title}
-                      seats={data.seats}
-                      cameraPreset={cameraPreset}
-                      povSeatId={povSeatId}
-                      onSeatClick={handleSeatClick}
-                      onSeatHover={setHoveredSeat}
-                      fallback2D={
-                        <SeatMap2D
-                          layout={data.hall.layout}
-                          seats={data.seats}
-                          pendingSeatId={pendingSeatId}
-                          onSeatClick={handleSeatClick}
-                        />
-                      }
-                    />
+                  {/* Bottom floating curated camera switcher dock */}
+                  <div className="absolute bottom-3.5 inset-x-3 flex justify-center">
+                    <div
+                      className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-[#0e0f14]/88 backdrop-blur-md border border-white/12 p-1.5 shadow-xl"
+                      role="group"
+                      aria-label="Vistas de cámara de la sala"
+                    >
+                      {CAMERA_VIEWS.map((view) => {
+                        const active = !povSeatId && cameraPreset === view.id;
+                        return (
+                          <button
+                            key={view.id}
+                            type="button"
+                            title={view.hint}
+                            aria-pressed={active}
+                            onClick={() => {
+                              setPovSeatId(null);
+                              setCameraPreset(view.id);
+                            }}
+                            className={`min-h-[44px] px-3.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
+                              active
+                                ? 'bg-[var(--accent-gold)] text-[var(--accent-gold-ink)] font-semibold shadow-sm'
+                                : 'text-[var(--text-secondary)] hover:bg-white/8 hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {view.label}
+                          </button>
+                        );
+                      })}
 
-                    {/* Subtle floating status HUD inside canvas */}
-                    <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
-                      <div className="rounded-md bg-[#0f0f11]/85 border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
-                        {povSeatId ? (
-                          <span>
-                            Vista en primera persona desde{' '}
-                            <strong className="font-mono-tabular text-[var(--accent-gold)]">
-                              {mySeats.find((s) => s.id === povSeatId)?.code}
-                            </strong>{' '}
-                            (arrastra para girar la vista)
-                          </span>
-                        ) : (
-                          <span>Arrastra para rotar · Rueda para acercar · Toca un campo para apartarlo</span>
-                        )}
-                      </div>
+                      <span className="hidden sm:inline-block h-6 w-px bg-white/12 mx-0.5" aria-hidden="true" />
 
-                      {hoveredSeat && (
-                        <div className="rounded-md bg-[#0f0f11]/92 border border-[var(--border-strong)] px-3 py-1.5 text-xs">
-                          <span className="font-mono-tabular font-semibold text-[var(--accent-gold)]">
-                            {hoveredSeat.code}
-                          </span>
-                          <span className="mx-1.5 text-[var(--border-strong)]">·</span>
-                          <span className="text-[var(--text-primary)]">
-                            {hoveredSeat.seatType === 'vip'
-                              ? 'VIP'
-                              : hoveredSeat.seatType === 'accessible'
-                                ? 'Accesible'
-                                : 'Estándar'}
-                          </span>
-                          <span className="mx-1.5 text-[var(--border-strong)]">·</span>
-                          <span className="font-mono-tabular text-[var(--text-primary)]">
-                            {hoveredSeat.status === 'sold'
-                              ? 'Ocupado'
-                              : hoveredSeat.status === 'held'
-                                ? 'Apartado'
-                                : formatCRC(hoveredSeat.priceCrc)}
-                          </span>
+                      {povSeatId ? (
+                        <div className="flex items-center gap-1">
+                          {mySeats.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleCyclePov(-1)}
+                              aria-label="Campo anterior en vista POV"
+                              className="min-h-[44px] min-w-[44px] rounded-xl bg-white/8 text-[var(--text-primary)] hover:bg-white/15 text-sm cursor-pointer"
+                            >
+                              ‹
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setPovSeatId(null)}
+                            className="min-h-[44px] px-3.5 rounded-xl bg-[var(--accent-gold)] text-[var(--accent-gold-ink)] text-xs font-semibold cursor-pointer"
+                          >
+                            Salir de POV ({activePovSeat?.code})
+                          </button>
+                          {mySeats.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleCyclePov(1)}
+                              aria-label="Siguiente campo en vista POV"
+                              className="min-h-[44px] min-w-[44px] rounded-xl bg-white/8 text-[var(--text-primary)] hover:bg-white/15 text-sm cursor-pointer"
+                            >
+                              ›
+                            </button>
+                          )}
                         </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!povTriggerSeat}
+                          onClick={() => povTriggerSeat && setPovSeatId(povTriggerSeat.id)}
+                          className="min-h-[44px] px-3.5 rounded-xl border border-[var(--accent-gold)]/55 bg-[#241c10]/90 text-[var(--accent-gold)] hover:bg-[#332714] text-xs font-medium transition-colors cursor-pointer disabled:opacity-45"
+                        >
+                          {mySeats.length > 0
+                            ? `Vista desde ${mySeats[0].code}`
+                            : povTriggerSeat
+                              ? `Probar vista (${povTriggerSeat.code})`
+                              : 'Vista POV'}
+                        </button>
                       )}
                     </div>
                   </div>
@@ -488,36 +537,36 @@ export function ShowtimeSeatPage() {
               )}
 
               {/* Semantic Legend */}
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3 text-xs text-[var(--text-secondary)]">
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3.5 w-3.5 rounded-sm bg-[var(--seat-standard)] border border-[#50596c]" />
+                  <span className="h-3.5 w-3.5 rounded-sm bg-[#3f4d66] border border-[#5f7294]" />
                   Estándar ({formatCRC(data.showtime.basePriceCrc)})
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3.5 w-3.5 rounded-sm bg-[var(--seat-vip)] border border-[#9e3f54]" />
+                  <span className="h-3.5 w-3.5 rounded-sm bg-[#8f2b42] border border-[#b53b57]" />
                   VIP ({formatCRC(Math.round(data.showtime.basePriceCrc * vipMultiplier))})
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3.5 w-3.5 rounded-sm bg-[var(--seat-accessible)] border border-[#5ba3e0]" />
+                  <span className="h-3.5 w-3.5 rounded-sm bg-[#2f85d4] border border-[#57abf7]" />
                   Accesible
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3.5 w-3.5 rounded-sm bg-[var(--seat-mine)] border border-[#f5c879]" />
+                  <span className="h-3.5 w-3.5 rounded-sm bg-[#efb252] border border-[#ffd07d]" />
                   Tu selección
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3.5 w-3.5 rounded-sm bg-[var(--seat-held)] border border-[#8c734b]" />
+                  <span className="h-3.5 w-3.5 rounded-sm bg-[#755f3b] border border-[#9d8255]" />
                   Apartado
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3.5 w-3.5 rounded-sm bg-[var(--seat-sold)] border border-[#2f313b]" />
+                  <span className="h-3.5 w-3.5 rounded-sm bg-[#21232d] border border-[#353847]" />
                   Ocupado
                 </span>
               </div>
             </div>
 
             {/* Right / Bottom Booking Summary Panel */}
-            <aside className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4">
+            <aside className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-xl font-semibold text-[var(--text-primary)]">
                   Tus campos
@@ -534,13 +583,13 @@ export function ShowtimeSeatPage() {
               />
 
               {mySeats.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-5 text-center text-sm text-[var(--text-secondary)]">
+                <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-center text-sm text-[var(--text-secondary)]">
                   Toca cualquier campo disponible en la sala para apartarlo temporalmente por 7 minutos.
                 </div>
               ) : (
-                <ul className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-2)]">
+                <ul className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)]">
                   {mySeats.map((seat) => (
-                    <li key={seat.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
+                    <li key={seat.id} className="flex items-center justify-between gap-2 px-3.5 py-2 text-sm">
                       <div className="flex items-center gap-2.5">
                         <span className="font-mono-tabular font-semibold text-[var(--accent-gold)]">
                           {seat.code}
@@ -554,8 +603,8 @@ export function ShowtimeSeatPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-tabular text-sm text-[var(--text-primary)]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono-tabular text-sm text-[var(--text-primary)] mr-1">
                           {formatCRC(seat.priceCrc)}
                         </span>
                         {viewMode === '3d' && (
@@ -563,7 +612,7 @@ export function ShowtimeSeatPage() {
                             type="button"
                             onClick={() => setPovSeatId(seat.id)}
                             title={`Ver desde ${seat.code}`}
-                            className="min-h-[44px] min-w-[44px] rounded-md border border-[var(--border-strong)] px-2.5 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-strong)] px-2.5 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer"
                           >
                             POV
                           </button>
@@ -572,7 +621,7 @@ export function ShowtimeSeatPage() {
                           type="button"
                           onClick={() => void handleSeatClick(seat)}
                           aria-label={`Quitar campo ${seat.code}`}
-                          className="min-h-[44px] rounded-md px-2.5 text-xs text-[var(--text-secondary)] hover:text-[var(--status-error)] cursor-pointer"
+                          className="min-h-[44px] rounded-lg px-2.5 text-xs text-[var(--text-secondary)] hover:text-[var(--status-error)] cursor-pointer"
                         >
                           Quitar
                         </button>
