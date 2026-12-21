@@ -1,6 +1,7 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
 import type { HallLayoutConfig, SeatWithStatus } from '@palco/shared';
-import { TheaterScene3D, type CameraPreset } from './TheaterScene3D.js';
+import type { HallZone } from './hallZones.js';
+import { TheaterScene3D, type ViewLevel } from './TheaterScene3D.js';
 
 let cachedWebGlSupport: boolean | null = null;
 
@@ -60,12 +61,18 @@ interface TheaterCanvasWrapperProps {
   layout: HallLayoutConfig;
   rowsCount: number;
   colsCount: number;
+  hallName: string;
   movieTitle: string;
   seats: SeatWithStatus[];
-  cameraPreset: CameraPreset;
-  povSeatId: number | null;
-  onSeatClick: (seat: SeatWithStatus) => void;
+  zones: HallZone[];
+  level: ViewLevel;
+  activeZoneId: string | null;
+  focusedSeatId: number | null;
+  hoveredZoneId: string | null;
+  onZoneHover: (zone: HallZone | null) => void;
+  onZoneSelect: (zone: HallZone) => void;
   onSeatHover: (seat: SeatWithStatus | null) => void;
+  onSeatSelect: (seat: SeatWithStatus) => void;
   fallback2D: ReactNode;
 }
 
@@ -101,12 +108,18 @@ export function TheaterCanvasWrapper(props: TheaterCanvasWrapperProps) {
         layout={props.layout}
         rowsCount={props.rowsCount}
         colsCount={props.colsCount}
+        hallName={props.hallName}
         movieTitle={props.movieTitle}
         seats={props.seats}
-        cameraPreset={props.cameraPreset}
-        povSeatId={props.povSeatId}
-        onSeatClick={props.onSeatClick}
+        zones={props.zones}
+        level={props.level}
+        activeZoneId={props.activeZoneId}
+        focusedSeatId={props.focusedSeatId}
+        hoveredZoneId={props.hoveredZoneId}
+        onZoneHover={props.onZoneHover}
+        onZoneSelect={props.onZoneSelect}
         onSeatHover={props.onSeatHover}
+        onSeatSelect={props.onSeatSelect}
         onContextLost={() => setContextLost(true)}
       />
     </CanvasErrorBoundary>

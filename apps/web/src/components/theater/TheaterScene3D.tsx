@@ -1,75 +1,88 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   computeHallTotalWidth,
   computeSeatTransform,
   type HallLayoutConfig,
   type SeatWithStatus,
 } from '@palco/shared';
+import type { HallZone } from './hallZones.js';
 
-export type CameraPreset = 'panoramic' | 'aerial' | 'vip' | 'front';
+export type ViewLevel = 'overview' | 'section' | 'seat';
 
 interface TheaterScene3DProps {
   layout: HallLayoutConfig;
   rowsCount: number;
   colsCount: number;
+  hallName: string;
   movieTitle: string;
   seats: SeatWithStatus[];
-  cameraPreset: CameraPreset;
-  povSeatId: number | null;
-  onSeatClick: (seat: SeatWithStatus) => void;
+  zones: HallZone[];
+  level: ViewLevel;
+  activeZoneId: string | null;
+  focusedSeatId: number | null;
+  hoveredZoneId: string | null;
+  onZoneHover: (zone: HallZone | null) => void;
+  onZoneSelect: (zone: HallZone) => void;
   onSeatHover: (seat: SeatWithStatus | null) => void;
+  onSeatSelect: (seat: SeatWithStatus) => void;
   onContextLost?: () => void;
 }
 
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
 const SEAT_COLORS = {
-  standard: new THREE.Color('#3f4d66'),
-  standardHover: new THREE.Color('#61779e'),
-  vip: new THREE.Color('#8f2b42'),
-  vipHover: new THREE.Color('#ba3d5a'),
-  accessible: new THREE.Color('#2f85d4'),
-  accessibleHover: new THREE.Color('#57abf7'),
-  mine: new THREE.Color('#efb252'),
-  mineHover: new THREE.Color('#ffd07d'),
-  held: new THREE.Color('#755f3b'),
-  sold: new THREE.Color('#21232d'),
-  disabled: new THREE.Color('#15161c'),
+  standard: new THREE.Color('#2c3547'),
+  standardZoneGlow: new THREE.Color('#4d5f80'),
+  vip: new THREE.Color('#5f2336'),
+  vipZoneGlow: new THREE.Color('#9e3a57'),
+  accessible: new THREE.Color('#255c96'),
+  accessibleZoneGlow: new THREE.Color('#4794e6'),
+  hoverCream: new THREE.Color('#f7e7c4'),
+  mine: new THREE.Color('#f0b24e'),
+  mineHover: new THREE.Color('#ffda8c'),
+  held: new THREE.Color('#695535'),
+  sold: new THREE.Color('#181a22'),
+  disabled: new THREE.Color('#111217'),
 };
 
-const HEADREST_COLORS = {
-  standard: new THREE.Color('#4d5d7a'),
-  vip: new THREE.Color('#b53b57'),
-  accessible: new THREE.Color('#479ae6'),
-  mine: new THREE.Color('#ffd280'),
-  held: new THREE.Color('#856d45'),
-  sold: new THREE.Color('#272935'),
-  disabled: new THREE.Color('#17181f'),
-};
+function getSeatPalette(
+  seat: SeatWithStatus,
+  isHovered: boolean,
+  isFocused: boolean,
+  inHoveredZone: boolean,
+  inActiveZone: boolean
+): { body: THREE.Color; head: THREE.Color } {
+  if (seat.status === 'disabled') {
+    return { body: SEAT_COLORS.disabled, head: SEAT_COLORS.disabled };
+  }
+  if (seat.status === 'sold') {
+    const c = isFocused ? new THREE.Color('#343848') : SEAT_COLORS.sold;
+    return { body: c, head: c };
+  }
+  if (seat.status === 'held') {
+    return { body: SEAT_COLORS.held, head: SEAT_COLORS.held };
+  }
+  if (seat.status === 'mine') {
+    const c = isHovered || isFocused ? SEAT_COLORS.mineHover : SEAT_COLORS.mine;
+    return { body: c, head: SEAT_COLORS.hoverCream };
+  }
+  if (isHovered || isFocused) {
+    return { body: SEAT_COLORS.hoverCream, head: new THREE.Color('#fff7e6') };
+  }
 
-function getSeatColor(seat: SeatWithStatus, hovered: boolean): THREE.Color {
-  if (seat.status === 'mine') return hovered ? SEAT_COLORS.mineHover : SEAT_COLORS.mine;
-  if (seat.status === 'held') return SEAT_COLORS.held;
-  if (seat.status === 'sold') return SEAT_COLORS.sold;
-  if (seat.status === 'disabled') return SEAT_COLORS.disabled;
-
-  if (seat.seatType === 'vip') return hovered ? SEAT_COLORS.vipHover : SEAT_COLORS.vip;
-  if (seat.seatType === 'accessible') return hovered ? SEAT_COLORS.accessibleHover : SEAT_COLORS.accessible;
-  return hovered ? SEAT_COLORS.standardHover : SEAT_COLORS.standard;
-}
-
-function getHeadrestColor(seat: SeatWithStatus): THREE.Color {
-  if (seat.status === 'mine') return HEADREST_COLORS.mine;
-  if (seat.status === 'held') return HEADREST_COLORS.held;
-  if (seat.status === 'sold') return HEADREST_COLORS.sold;
-  if (seat.status === 'disabled') return HEADREST_COLORS.disabled;
-  if (seat.seatType === 'vip') return HEADREST_COLORS.vip;
-  if (seat.seatType === 'accessible') return HEADREST_COLORS.accessible;
-  return HEADREST_COLORS.standard;
+  const boosted = inHoveredZone || inActiveZone;
+  if (seat.seatType === 'vip') {
+    const c = boosted ? SEAT_COLORS.vipZoneGlow : SEAT_COLORS.vip;
+    return { body: c, head: c.clone().offsetHSL(0, 0.04, 0.08) };
+  }
+  if (seat.seatType === 'accessible') {
+    const c = boosted ? SEAT_COLORS.accessibleZoneGlow : SEAT_COLORS.accessible;
+    return { body: c, head: c.clone().offsetHSL(0, 0, 0.1) };
+  }
+  const c = boosted ? SEAT_COLORS.standardZoneGlow : SEAT_COLORS.standard;
+  return { body: c, head: c.clone().offsetHSL(0, 0, 0.07) };
 }
 
 function createRoundedRectShape(width: number, height: number, radius: number): THREE.Shape {
@@ -94,7 +107,7 @@ function createBeveledBoxGeometry(
   height: number,
   depth: number,
   radius = 0.06,
-  bevelSize = 0.035
+  bevelSize = 0.032
 ): THREE.BufferGeometry {
   const shape = createRoundedRectShape(
     Math.max(0.05, width - bevelSize * 2),
@@ -113,156 +126,84 @@ function createBeveledBoxGeometry(
   return geo;
 }
 
-function drawAnimatedScreenFrame(
-  ctx: CanvasRenderingContext2D,
-  movieTitle: string,
-  t: number
-): void {
+function drawCinematicScreen(ctx: CanvasRenderingContext2D, movieTitle: string, t: number): void {
   const w = 1024;
   const h = 512;
 
-  // Shifting cinematic ambient projection glow
-  const cx = 512 + Math.sin(t * 0.45) * 110;
-  const cy = 235 + Math.cos(t * 0.35) * 30;
-  const grad = ctx.createRadialGradient(cx, cy, 40, 512, 256, 580);
-  grad.addColorStop(0, '#fcf4e6');
-  grad.addColorStop(0.35, '#dfca9f');
-  grad.addColorStop(0.72, '#69573f');
-  grad.addColorStop(1, '#1c1917');
-  ctx.fillStyle = grad;
+  // Deep modern cinema gradient with luminous warm focal core
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#18141c');
+  bg.addColorStop(0.5, '#3b2b20');
+  bg.addColorStop(1, '#121015');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle moving anamorphic light streaks
-  ctx.save();
-  ctx.globalAlpha = 0.14;
-  const streakGrad = ctx.createLinearGradient(0, 0, w, h);
-  streakGrad.addColorStop(0, 'rgba(255,245,220,0)');
-  streakGrad.addColorStop(0.5 + Math.sin(t * 0.6) * 0.12, 'rgba(255,235,190,0.9)');
-  streakGrad.addColorStop(1, 'rgba(255,245,220,0)');
-  ctx.fillStyle = streakGrad;
-  ctx.fillRect(0, 120, w, 272);
-  ctx.restore();
+  const cx = 512 + Math.sin(t * 0.42) * 95;
+  const cy = 248 + Math.cos(t * 0.3) * 26;
+  const orb = ctx.createRadialGradient(cx, cy, 24, cx, cy, 440);
+  orb.addColorStop(0, 'rgba(246, 206, 134, 0.55)');
+  orb.addColorStop(0.36, 'rgba(216, 154, 76, 0.42)');
+  orb.addColorStop(0.72, 'rgba(116, 64, 44, 0.22)');
+  orb.addColorStop(1, 'rgba(14, 13, 18, 0)');
+  ctx.fillStyle = orb;
+  ctx.fillRect(0, 0, w, h);
 
-  // Cinema scope letterbox bars
-  ctx.fillStyle = '#09090c';
-  ctx.fillRect(0, 0, w, 40);
-  ctx.fillRect(0, h - 40, w, 40);
+  // Subtle horizontal anamorphic light flare
+  const flare = ctx.createLinearGradient(0, 246, w, 266);
+  flare.addColorStop(0, 'rgba(255,235,195,0)');
+  flare.addColorStop(0.5 + Math.sin(t * 0.5) * 0.08, 'rgba(255,240,210,0.28)');
+  flare.addColorStop(1, 'rgba(255,235,195,0)');
+  ctx.fillStyle = flare;
+  ctx.fillRect(0, 244, w, 24);
 
-  // Subtle framing hairline
-  ctx.strokeStyle = 'rgba(18, 16, 12, 0.22)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(48, 64, w - 96, h - 128);
+  // Cinema scope letterbox frame
+  ctx.fillStyle = '#07070a';
+  ctx.fillRect(0, 0, w, 34);
+  ctx.fillRect(0, h - 34, w, 34);
 
-  ctx.fillStyle = 'rgba(22, 18, 13, 0.68)';
-  ctx.font = '600 18px sans-serif';
+  ctx.fillStyle = 'rgba(255, 247, 234, 0.85)';
+  ctx.font = '600 17px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('PALCO  ·  PROYECCIÓN DIGITAL', 512, 212);
+  ctx.fillText('PALCO  ·  PROYECCIÓN EN SALA', 512, 206);
 
-  ctx.fillStyle = '#120f0b';
-  ctx.font = '700 46px Georgia, serif';
-  const clippedTitle = movieTitle.length > 34 ? `${movieTitle.slice(0, 32)}...` : movieTitle;
-  ctx.fillText(clippedTitle, 512, 276);
+  ctx.fillStyle = '#fff9f0';
+  ctx.shadowColor = 'rgba(12, 10, 8, 0.65)';
+  ctx.shadowBlur = 22;
+  ctx.font = '700 50px Georgia, serif';
+  const clipped = movieTitle.length > 32 ? `${movieTitle.slice(0, 30)}...` : movieTitle;
+  ctx.fillText(clipped, 512, 274);
+  ctx.shadowBlur = 0;
 }
 
-function ProjectionScreen({ layout, movieTitle }: { layout: HallLayoutConfig; movieTitle: string }) {
-  const { canvas, ctx, texture } = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 1024;
-    c.height = 512;
-    const context = c.getContext('2d');
-    if (context) {
-      drawAnimatedScreenFrame(context, movieTitle, 0);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    return { canvas: c, ctx: context, texture: tex };
-  }, [movieTitle]);
+function createRibbonTexture(text: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 1024, 0);
+    grad.addColorStop(0, '#18141c');
+    grad.addColorStop(0.5, '#2b2016');
+    grad.addColorStop(1, '#18141c');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 96);
 
-  const lightRef = useRef<THREE.PointLight>(null);
-  const lastDrawRef = useRef(0);
+    ctx.fillStyle = '#e0a44b';
+    ctx.fillRect(0, 0, 1024, 3);
+    ctx.fillRect(0, 93, 1024, 3);
 
-  useEffect(() => {
-    return () => {
-      texture.dispose();
-      canvas.width = 0;
-      canvas.height = 0;
-    };
-  }, [texture, canvas]);
-
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    if (lightRef.current) {
-      lightRef.current.intensity = 24 + Math.sin(t * 0.9) * 2.4;
-    }
-    // Redraw animated projection canvas smoothly (~12fps) for lively modern cinema light without GPU churn
-    if (ctx && t - lastDrawRef.current > 0.085) {
-      lastDrawRef.current = t;
-      drawAnimatedScreenFrame(ctx, movieTitle, t);
-      texture.needsUpdate = true;
-    }
-  });
-
-  const screenCenterY = 1.05 + layout.screenHeight / 2;
-
-  return (
-    <group position={[0, screenCenterY, layout.screenDistanceZ]}>
-      {/* Architectural dark velvet acoustic baffle behind screen */}
-      <mesh position={[0, 0, -0.18]}>
-        <boxGeometry args={[layout.screenWidth + 2.4, layout.screenHeight + 1.5, 0.12]} />
-        <meshStandardMaterial color="#09090c" roughness={0.95} />
-      </mesh>
-
-      {/* Subtle warm ambient backlight strip framing the screen */}
-      <mesh position={[0, 0, -0.1]}>
-        <boxGeometry args={[layout.screenWidth + 0.95, layout.screenHeight + 0.85, 0.04]} />
-        <meshStandardMaterial
-          color="#d9a14a"
-          emissive="#e0a44b"
-          emissiveIntensity={0.45}
-          roughness={0.5}
-        />
-      </mesh>
-
-      {/* Matte black velvet screen masking border */}
-      <mesh position={[0, 0, -0.06]}>
-        <boxGeometry args={[layout.screenWidth + 0.65, layout.screenHeight + 0.55, 0.1]} />
-        <meshStandardMaterial color="#070709" roughness={0.95} />
-      </mesh>
-
-      {/* Illuminated projection surface */}
-      <mesh>
-        <planeGeometry args={[layout.screenWidth, layout.screenHeight]} />
-        <meshStandardMaterial
-          map={texture}
-          emissive="#f0dec0"
-          emissiveMap={texture}
-          emissiveIntensity={0.72}
-          roughness={0.32}
-        />
-      </mesh>
-
-      {/* Sleek low stage lip beneath the screen */}
-      <mesh position={[0, -layout.screenHeight / 2 - 0.65, 0.65]}>
-        <boxGeometry args={[layout.screenWidth + 1.6, 0.32, 1.35]} />
-        <meshStandardMaterial color="#131319" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, -layout.screenHeight / 2 - 0.48, 1.33]}>
-        <boxGeometry args={[layout.screenWidth + 1.4, 0.025, 0.03]} />
-        <meshStandardMaterial color="#e0a44b" emissive="#e0a44b" emissiveIntensity={0.7} />
-      </mesh>
-
-      {/* Warm cinema bounce illumination onto the auditorium */}
-      <pointLight
-        ref={lightRef}
-        position={[0, 0.6, 3.2]}
-        color="#f5e1c2"
-        intensity={24}
-        distance={36}
-        decay={1.55}
-      />
-    </group>
-  );
+    ctx.fillStyle = '#f4ead8';
+    ctx.font = '600 28px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const repeated = `${text}   ·   ${text}   ·   ${text}`;
+    ctx.fillText(repeated, 512, 50);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 function createRowPlaqueTexture(label: string): THREE.CanvasTexture {
@@ -271,13 +212,13 @@ function createRowPlaqueTexture(label: string): THREE.CanvasTexture {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#15151c';
+    ctx.fillStyle = '#121319';
     ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = '#b5843c';
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#9e7538';
+    ctx.lineWidth = 4;
     ctx.strokeRect(10, 10, 108, 108);
-    ctx.fillStyle = '#f0b95c';
-    ctx.font = '700 66px ui-monospace, monospace';
+    ctx.fillStyle = '#f2be66';
+    ctx.font = '700 64px ui-monospace, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 64, 68);
@@ -296,207 +237,205 @@ function RowMarkerPlaque({
   position: [number, number, number];
 }) {
   const texture = useMemo(() => createRowPlaqueTexture(label), [label]);
-
-  useEffect(() => {
-    return () => {
-      texture.dispose();
-    };
-  }, [texture]);
+  useEffect(() => () => texture.dispose(), [texture]);
 
   return (
-    <mesh position={position} rotation={[-Math.PI / 2.2, 0, 0]}>
-      <planeGeometry args={[0.44, 0.44]} />
+    <mesh position={position} rotation={[-Math.PI / 2.1, 0, 0]}>
+      <planeGeometry args={[0.42, 0.42]} />
       <meshStandardMaterial
         map={texture}
         emissive="#e8ae52"
         emissiveMap={texture}
-        emissiveIntensity={0.48}
+        emissiveIntensity={0.5}
         roughness={0.55}
       />
     </mesh>
   );
 }
 
-function AcousticWallDetails({
-  innerHalfW,
-  frontZ,
-  backZ,
+function StageAndScreen({
+  layout,
+  movieTitle,
   ceilingY,
-  screenCenterY,
-  screenDistanceZ,
 }: {
-  innerHalfW: number;
-  frontZ: number;
-  backZ: number;
+  layout: HallLayoutConfig;
+  movieTitle: string;
   ceilingY: number;
-  screenCenterY: number;
-  screenDistanceZ: number;
 }) {
-  const ribMeshRef = useRef<THREE.InstancedMesh>(null);
-  const sconceMeshRef = useRef<THREE.InstancedMesh>(null);
-  const speakerMeshRef = useRef<THREE.InstancedMesh>(null);
+  const { canvas, ctx, texture } = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 512;
+    const context = c.getContext('2d');
+    if (context) drawCinematicScreen(context, movieTitle, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return { canvas: c, ctx: context, texture: tex };
+  }, [movieTitle]);
 
-  const depth = backZ - frontZ;
-  const ribCountPerSide = Math.max(10, Math.floor(depth / 0.65));
-  const totalRibs = ribCountPerSide * 2;
-  const bayCountPerSide = 5;
-  const totalBays = bayCountPerSide * 2;
-
-  const ribGeo = useMemo(() => new THREE.BoxGeometry(0.12, ceilingY - 0.6, 0.16), [ceilingY]);
-  const ribMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#1b1c24', roughness: 0.78, metalness: 0.12 }),
-    []
-  );
-
-  const sconceGeo = useMemo(() => new THREE.BoxGeometry(0.05, 2.2, 0.06), []);
-  const sconceMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#f2bd66',
-        emissive: '#e0a44b',
-        emissiveIntensity: 1.35,
-        roughness: 0.3,
-      }),
-    []
-  );
-
-  const speakerGeo = useMemo(() => new THREE.BoxGeometry(0.32, 0.56, 0.42), []);
-  const speakerMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#111217', roughness: 0.65, metalness: 0.3 }),
-    []
-  );
+  const screenLightRef = useRef<THREE.PointLight>(null);
+  const lastDrawRef = useRef(0);
 
   useEffect(() => {
     return () => {
-      ribGeo.dispose();
-      ribMat.dispose();
-      sconceGeo.dispose();
-      sconceMat.dispose();
-      speakerGeo.dispose();
-      speakerMat.dispose();
+      texture.dispose();
+      canvas.width = 0;
+      canvas.height = 0;
     };
-  }, [ribGeo, ribMat, sconceGeo, sconceMat, speakerGeo, speakerMat]);
+  }, [texture, canvas]);
 
-  useEffect(() => {
-    const dummy = new THREE.Object3D();
-
-    if (ribMeshRef.current) {
-      let idx = 0;
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < ribCountPerSide; i++) {
-          const z = frontZ + 1.0 + (i / (ribCountPerSide - 1)) * (depth - 2.0);
-          dummy.position.set(side * (innerHalfW - 0.07), ceilingY / 2 - 0.2, z);
-          dummy.rotation.set(0, 0, 0);
-          dummy.updateMatrix();
-          ribMeshRef.current.setMatrixAt(idx++, dummy.matrix);
-        }
-      }
-      ribMeshRef.current.instanceMatrix.needsUpdate = true;
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (screenLightRef.current) {
+      screenLightRef.current.intensity = 28 + Math.sin(t * 0.9) * 3;
     }
-
-    if (sconceMeshRef.current && speakerMeshRef.current) {
-      let idx = 0;
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < bayCountPerSide; i++) {
-          const frac = (i + 0.6) / bayCountPerSide;
-          const z = frontZ + 1.5 + frac * (depth - 3.0);
-          const yBase = 2.4 + frac * 1.9;
-
-          // Recessed architectural vertical LED wall sconce
-          dummy.position.set(side * (innerHalfW - 0.14), yBase, z);
-          dummy.rotation.set(0, 0, 0);
-          dummy.updateMatrix();
-          sconceMeshRef.current.setMatrixAt(idx, dummy.matrix);
-
-          // Wall-mounted surround cinema speaker angled slightly toward seating bowl
-          dummy.position.set(side * (innerHalfW - 0.22), yBase + 1.65, z);
-          dummy.rotation.set(0, 0, side * 0.18);
-          dummy.updateMatrix();
-          speakerMeshRef.current.setMatrixAt(idx, dummy.matrix);
-          idx++;
-        }
-      }
-      sconceMeshRef.current.instanceMatrix.needsUpdate = true;
-      speakerMeshRef.current.instanceMatrix.needsUpdate = true;
+    if (ctx && t - lastDrawRef.current > 0.085) {
+      lastDrawRef.current = t;
+      drawCinematicScreen(ctx, movieTitle, t);
+      texture.needsUpdate = true;
     }
-  }, [innerHalfW, frontZ, depth, ceilingY, ribCountPerSide]);
+  });
 
-  // Subtle translucent projector beam from rear booth window toward screen
-  const boothY = ceilingY - 1.35;
-  const boothZ = backZ - 0.12;
-  const beamMidZ = (boothZ + screenDistanceZ) / 2;
-  const beamMidY = (boothY + screenCenterY) / 2;
-  const beamLength = Math.hypot(boothZ - screenDistanceZ, boothY - screenCenterY);
-  const beamTilt = Math.atan2(boothY - screenCenterY, boothZ - screenDistanceZ);
+  const screenCenterY = 1.15 + layout.screenHeight / 2;
+  const beamOffsets = [-5.2, -3.1, -1.0, 1.0, 3.1, 5.2];
 
   return (
-    <group>
-      <instancedMesh ref={ribMeshRef} args={[ribGeo, ribMat, totalRibs]} />
-      <instancedMesh ref={sconceMeshRef} args={[sconceGeo, sconceMat, totalBays]} />
-      <instancedMesh ref={speakerMeshRef} args={[speakerGeo, speakerMat, totalBays]} />
+    <group position={[0, screenCenterY, layout.screenDistanceZ]}>
+      {/* Deep acoustic backdrop wall behind screen */}
+      <mesh position={[0, 0, -0.22]}>
+        <boxGeometry args={[layout.screenWidth + 3.2, layout.screenHeight + 2.0, 0.14]} />
+        <meshStandardMaterial color="#07070a" roughness={0.95} />
+      </mesh>
 
-      {/* Rear projection booth glass window */}
-      <group position={[0, boothY, boothZ]}>
-        <mesh>
-          <boxGeometry args={[3.4, 0.85, 0.14]} />
-          <meshStandardMaterial color="#0b0c10" roughness={0.6} metalness={0.4} />
-        </mesh>
-        <mesh position={[0, 0, -0.08]}>
-          <planeGeometry args={[3.0, 0.56]} />
-          <meshStandardMaterial
-            color="#2b2620"
-            emissive="#f5d59c"
-            emissiveIntensity={0.45}
-            roughness={0.2}
-            metalness={0.6}
-          />
-        </mesh>
-        {/* Projector lens glint */}
-        <mesh position={[0, 0, -0.1]}>
-          <circleGeometry args={[0.14, 18]} />
-          <meshBasicMaterial color="#fff1d1" />
-        </mesh>
-      </group>
-
-      {/* Soft volumetric projector light cone */}
-      <mesh
-        position={[0, beamMidY, beamMidZ]}
-        rotation={[Math.PI / 2 - beamTilt, 0, 0]}
-      >
-        <coneGeometry args={[2.6, beamLength * 0.92, 24, 1, true]} />
-        <meshBasicMaterial
-          color="#f7dfb3"
-          transparent
-          opacity={0.032}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-          blending={THREE.AdditiveBlending}
+      {/* Luminous gold halo trim framing the projection screen */}
+      <mesh position={[0, 0, -0.11]}>
+        <boxGeometry args={[layout.screenWidth + 0.72, layout.screenHeight + 0.62, 0.05]} />
+        <meshStandardMaterial
+          color="#eab154"
+          emissive="#e0a44b"
+          emissiveIntensity={0.6}
+          roughness={0.4}
         />
       </mesh>
+
+      {/* Matte black masking */}
+      <mesh position={[0, 0, -0.06]}>
+        <boxGeometry args={[layout.screenWidth + 0.48, layout.screenHeight + 0.4, 0.08]} />
+        <meshStandardMaterial color="#060608" roughness={0.95} />
+      </mesh>
+
+      {/* Main animated cinema screen */}
+      <mesh>
+        <planeGeometry args={[layout.screenWidth, layout.screenHeight]} />
+        <meshStandardMaterial
+          map={texture}
+          emissive="#f5dfc0"
+          emissiveMap={texture}
+          emissiveIntensity={0.85}
+          roughness={0.28}
+        />
+      </mesh>
+
+      {/* Sleek flanking vertical light columns beside the screen */}
+      {[-1, 1].map((side) => (
+        <group key={side} position={[side * (layout.screenWidth / 2 + 1.05), 0, 0.05]}>
+          <mesh>
+            <boxGeometry args={[0.14, layout.screenHeight * 0.86, 0.08]} />
+            <meshStandardMaterial color="#12131a" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 0, 0.05]}>
+            <planeGeometry args={[0.045, layout.screenHeight * 0.78]} />
+            <meshBasicMaterial color="#f5cf8e" />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Stage apron beneath screen */}
+      <mesh position={[0, -layout.screenHeight / 2 - 0.72, 0.7]}>
+        <boxGeometry args={[layout.screenWidth + 2.2, 0.34, 1.5]} />
+        <meshStandardMaterial color="#121319" roughness={0.86} />
+      </mesh>
+      <mesh position={[0, -layout.screenHeight / 2 - 0.54, 1.46]}>
+        <boxGeometry args={[layout.screenWidth + 2.0, 0.025, 0.03]} />
+        <meshStandardMaterial color="#f0b65a" emissive="#e0a44b" emissiveIntensity={0.9} />
+      </mesh>
+
+      {/* Atmospheric overhead architectural light beams fanning gently from above the screen */}
+      {beamOffsets.map((bx, idx) => {
+        const beamY = ceilingY - screenCenterY - 0.35;
+        return (
+          <group key={idx} position={[bx, beamY, 0.7]}>
+            <mesh>
+              <cylinderGeometry args={[0.1, 0.14, 0.14, 10]} />
+              <meshBasicMaterial color="#fff3dc" />
+            </mesh>
+            <mesh position={[0, -3.2, 1.35]} rotation={[-0.36, 0, bx * 0.025]} raycast={() => null}>
+              <coneGeometry args={[1.25, 6.8, 18, 1, true]} />
+              <meshBasicMaterial
+                color="#f7e3c1"
+                transparent
+                opacity={0.042}
+                depthWrite={false}
+                side={THREE.DoubleSide}
+                blending={THREE.AdditiveBlending}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+
+      <pointLight
+        ref={screenLightRef}
+        position={[0, 0.6, 3.6]}
+        color="#f5e2c6"
+        intensity={28}
+        distance={38}
+        decay={1.5}
+      />
     </group>
   );
 }
 
-function HallArchitecture({
+function ArchitecturalInterior({
   layout,
   rowsCount,
   colsCount,
+  hallName,
+  movieTitle,
+  showCeilingFixtures,
 }: {
   layout: HallLayoutConfig;
   rowsCount: number;
   colsCount: number;
+  hallName: string;
+  movieTitle: string;
+  showCeilingFixtures: boolean;
 }) {
   const totalWidth = computeHallTotalWidth(layout, colsCount);
-  const innerHalfW = totalWidth / 2 + 2.8;
+  const innerHalfW = totalWidth / 2 + 2.9;
   const hallWidth = innerHalfW * 2;
-  const backZ = (rowsCount - 1) * layout.rowSpacing + 3.4;
+  const depthZ = (rowsCount - 1) * layout.rowSpacing;
+  const backZ = depthZ + 3.6;
   const frontZ = layout.screenDistanceZ - 0.45;
   const hallDepth = backZ - frontZ;
   const centerZ = (frontZ + backZ) / 2;
   const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxStepY + 5.8;
-  const screenCenterY = 1.05 + layout.screenHeight / 2;
+  const ceilingY = maxStepY + 6.4;
 
+  const ribbonTexture = useMemo(
+    () => createRibbonTexture(`PALCO · ${hallName.toUpperCase()} · ${movieTitle.toUpperCase()}`),
+    [hallName, movieTitle]
+  );
+
+  useEffect(() => () => ribbonTexture.dispose(), [ribbonTexture]);
+
+  useFrame((_, delta) => {
+    // Subtle slow architectural marquee drift along the side/back LED fascia
+    ribbonTexture.offset.x = (ribbonTexture.offset.x + delta * 0.018) % 1;
+  });
+
+  // Per-row aisle step light strips
   const aisleStrips = useMemo(() => {
     const strips: Array<{ key: string; x: number; y: number; z: number; rotationY: number }> = [];
     for (let r = 0; r < rowsCount; r++) {
@@ -523,18 +462,66 @@ function HallArchitecture({
     return strips;
   }, [layout, rowsCount, colsCount]);
 
-  const tierDepth = layout.curveAngleDeg > 0 ? layout.rowSpacing + 0.9 : layout.rowSpacing + 0.08;
+  // Acoustic vertical wall ribs via InstancedMesh
+  const ribMeshRef = useRef<THREE.InstancedMesh>(null);
+  const ribCountPerSide = Math.max(12, Math.floor(hallDepth / 0.72));
+  const ribGeo = useMemo(() => new THREE.BoxGeometry(0.11, ceilingY - 0.4, 0.14), [ceilingY]);
+  const ribMat = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#171922', roughness: 0.82, metalness: 0.1 }),
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      ribGeo.dispose();
+      ribMat.dispose();
+    };
+  }, [ribGeo, ribMat]);
+
+  useEffect(() => {
+    const mesh = ribMeshRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    let idx = 0;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < ribCountPerSide; i++) {
+        const z = frontZ + 0.8 + (i / (ribCountPerSide - 1)) * (hallDepth - 1.6);
+        dummy.position.set(side * (innerHalfW - 0.06), ceilingY / 2 - 0.15, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(idx++, dummy.matrix);
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [ribCountPerSide, frontZ, hallDepth, innerHalfW, ceilingY]);
+
+  const tierDepth = layout.curveAngleDeg > 0 ? layout.rowSpacing + 0.92 : layout.rowSpacing + 0.08;
   const tierOffsetZ = layout.curveAngleDeg > 0 ? -0.35 : 0;
+  const ribbonY = maxStepY + 2.45;
+
+  // Ceiling volumetric downlights (atmospheric cinema haze)
+  const ceilingSpots = useMemo(() => {
+    const spots: Array<{ x: number; z: number }> = [];
+    for (const xFrac of [-0.34, 0, 0.34]) {
+      for (const zFrac of [0.32, 0.68]) {
+        spots.push({
+          x: xFrac * hallWidth,
+          z: frontZ + zFrac * hallDepth,
+        });
+      }
+    }
+    return spots;
+  }, [hallWidth, frontZ, hallDepth]);
 
   return (
     <group>
-      {/* Carpeted main floor */}
+      {/* Main dark carpeted floor */}
       <mesh position={[0, -0.2, centerZ]} receiveShadow>
         <boxGeometry args={[hallWidth, 0.35, hallDepth]} />
-        <meshStandardMaterial color="#121218" roughness={0.94} />
+        <meshStandardMaterial color="#101117" roughness={0.94} />
       </mesh>
 
-      {/* Stepped raked seating tiers + illuminated step nosing + offline row plaques */}
+      {/* Stepped raked seating tiers + subtle illuminated risers + offline row plaques */}
       {Array.from({ length: rowsCount }).map((_, rowIndex) => {
         const y = rowIndex * layout.rowElevationStep;
         const z = rowIndex * layout.rowSpacing;
@@ -554,90 +541,216 @@ function HallArchitecture({
         return (
           <group key={label}>
             <mesh position={[0, stepHeight / 2 - 0.15, z + tierOffsetZ]} receiveShadow>
-              <boxGeometry args={[hallWidth - 0.4, stepHeight, tierDepth]} />
+              <boxGeometry args={[hallWidth - 0.3, stepHeight, tierDepth]} />
               <meshStandardMaterial
-                color={rowIndex % 2 === 0 ? '#181820' : '#1d1e27'}
+                color={rowIndex % 2 === 0 ? '#161821' : '#1b1d28'}
                 roughness={0.88}
               />
             </mesh>
-
-            {/* Warm brass LED step nosing */}
             <mesh position={[0, y + 0.095, z + tierOffsetZ - tierDepth / 2 + 0.02]}>
-              <boxGeometry args={[hallWidth - 1.2, 0.022, 0.03]} />
-              <meshStandardMaterial color="#a67b38" emissive="#e0a44b" emissiveIntensity={0.55} />
+              <boxGeometry args={[hallWidth - 1.0, 0.02, 0.03]} />
+              <meshStandardMaterial color="#9e7437" emissive="#e0a44b" emissiveIntensity={0.45} />
             </mesh>
-
-            <RowMarkerPlaque label={label} position={[leftEdge.x - 1.05, y + 0.14, leftEdge.z]} />
-            <RowMarkerPlaque label={label} position={[rightEdge.x + 1.05, y + 0.14, rightEdge.z]} />
+            <RowMarkerPlaque label={label} position={[leftEdge.x - 1.02, y + 0.14, leftEdge.z]} />
+            <RowMarkerPlaque label={label} position={[rightEdge.x + 1.02, y + 0.14, rightEdge.z]} />
           </group>
         );
       })}
 
-      {/* Rear mezzanine walkway behind last row */}
-      <mesh position={[0, maxStepY / 2 - 0.02, backZ - 1.15]}>
-        <boxGeometry args={[hallWidth - 0.2, maxStepY + 0.28, 2.3]} />
-        <meshStandardMaterial color="#16171e" roughness={0.92} />
+      {/* Rear mezzanine platform */}
+      <mesh position={[0, maxStepY / 2 - 0.02, backZ - 1.25]}>
+        <boxGeometry args={[hallWidth - 0.2, maxStepY + 0.28, 2.5]} />
+        <meshStandardMaterial color="#14161e" roughness={0.92} />
       </mesh>
 
-      {/* Per-row glowing brass aisle floor guides */}
+      {/* Illuminated aisle step guides */}
       {aisleStrips.map((strip) => (
         <mesh
           key={strip.key}
           position={[strip.x, strip.y, strip.z]}
           rotation={[0, strip.rotationY, 0]}
         >
-          <boxGeometry args={[0.075, 0.02, layout.rowSpacing * 0.72]} />
-          <meshStandardMaterial color="#f0b65a" emissive="#e0a44b" emissiveIntensity={1.0} />
+          <boxGeometry args={[0.08, 0.02, layout.rowSpacing * 0.68]} />
+          <meshStandardMaterial color="#f5d59c" emissive="#e0a44b" emissiveIntensity={0.95} />
         </mesh>
       ))}
 
-      {/* Full enclosed dark architectural interior walls (camera always stays strictly inside) */}
+      {/* Single-sided inward walls + ceiling (transparent only when viewed from outside in top-down overview!) */}
       <mesh position={[0, ceilingY / 2 - 0.2, frontZ]}>
         <planeGeometry args={[hallWidth, ceilingY + 0.6]} />
-        <meshStandardMaterial color="#0e0f14" roughness={0.95} />
+        <meshStandardMaterial color="#0b0c11" roughness={0.95} side={THREE.FrontSide} />
       </mesh>
       <mesh position={[0, ceilingY / 2 - 0.2, backZ]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[hallWidth, ceilingY + 0.6]} />
-        <meshStandardMaterial color="#13141b" roughness={0.94} />
+        <meshStandardMaterial color="#12141c" roughness={0.94} side={THREE.FrontSide} />
       </mesh>
       <mesh position={[-innerHalfW, ceilingY / 2 - 0.2, centerZ]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[hallDepth, ceilingY + 0.6]} />
-        <meshStandardMaterial color="#13141c" roughness={0.94} />
+        <meshStandardMaterial color="#12141d" roughness={0.94} side={THREE.FrontSide} />
       </mesh>
       <mesh position={[innerHalfW, ceilingY / 2 - 0.2, centerZ]} rotation={[0, -Math.PI / 2, 0]}>
         <planeGeometry args={[hallDepth, ceilingY + 0.6]} />
-        <meshStandardMaterial color="#13141c" roughness={0.94} />
+        <meshStandardMaterial color="#12141d" roughness={0.94} side={THREE.FrontSide} />
       </mesh>
-
-      {/* Architectural ceiling + recessed acoustic baffle clouds with indirect warm cove strips */}
       <mesh position={[0, ceilingY, centerZ]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[hallWidth, hallDepth]} />
-        <meshStandardMaterial color="#0c0d11" roughness={0.95} />
+        <meshStandardMaterial color="#0a0b10" roughness={0.95} side={THREE.FrontSide} />
       </mesh>
-      {[0.2, 0.45, 0.7].map((frac, idx) => {
-        const baffleZ = frontZ + frac * hallDepth;
-        return (
-          <group key={idx} position={[0, ceilingY - 0.26, baffleZ]}>
+
+      {/* Acoustic vertical slats */}
+      <instancedMesh ref={ribMeshRef} args={[ribGeo, ribMat, ribCountPerSide * 2]} />
+
+      {/* Architectural glowing LED fascia ribbon wrapping left, right and rear mezzanine walls */}
+      <mesh position={[-innerHalfW + 0.14, ribbonY, centerZ]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[hallDepth - 1.2, 0.56]} />
+        <meshStandardMaterial
+          map={ribbonTexture}
+          emissive="#f0cfa0"
+          emissiveMap={ribbonTexture}
+          emissiveIntensity={0.65}
+          roughness={0.35}
+        />
+      </mesh>
+      <mesh position={[innerHalfW - 0.14, ribbonY, centerZ]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[hallDepth - 1.2, 0.56]} />
+        <meshStandardMaterial
+          map={ribbonTexture}
+          emissive="#f0cfa0"
+          emissiveMap={ribbonTexture}
+          emissiveIntensity={0.65}
+          roughness={0.35}
+        />
+      </mesh>
+      <mesh position={[0, ribbonY, backZ - 0.14]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[hallWidth - 0.8, 0.56]} />
+        <meshStandardMaterial
+          map={ribbonTexture}
+          emissive="#f0cfa0"
+          emissiveMap={ribbonTexture}
+          emissiveIntensity={0.65}
+          roughness={0.35}
+        />
+      </mesh>
+
+      {/* Rear projection booth window */}
+      <group position={[0, ceilingY - 1.45, backZ - 0.12]}>
+        <mesh>
+          <boxGeometry args={[3.4, 0.85, 0.12]} />
+          <meshStandardMaterial color="#0a0b10" roughness={0.5} metalness={0.4} />
+        </mesh>
+        <mesh position={[0, 0, -0.07]}>
+          <planeGeometry args={[3.0, 0.56]} />
+          <meshStandardMaterial
+            color="#2b2520"
+            emissive="#f5d59c"
+            emissiveIntensity={0.55}
+            roughness={0.2}
+          />
+        </mesh>
+      </group>
+
+      {/* Overhead ceiling spotlights with atmospheric volumetric light cones (visible inside section & seat views) */}
+      {showCeilingFixtures &&
+        ceilingSpots.map((sp, i) => (
+          <group key={i} position={[sp.x, ceilingY - 0.08, sp.z]}>
             <mesh>
-              <boxGeometry args={[hallWidth - 2.6, 0.16, 1.8]} />
-              <meshStandardMaterial color="#15161e" roughness={0.9} />
+              <cylinderGeometry args={[0.16, 0.22, 0.12, 12]} />
+              <meshBasicMaterial color="#fff3dc" />
             </mesh>
-            <mesh position={[0, -0.09, -0.88]}>
-              <boxGeometry args={[hallWidth - 3.0, 0.025, 0.05]} />
-              <meshStandardMaterial color="#e0a44b" emissive="#e0a44b" emissiveIntensity={0.65} />
+            <mesh position={[0, -2.9, 0]} raycast={() => null}>
+              <coneGeometry args={[2.1, 5.8, 18, 1, true]} />
+              <meshBasicMaterial
+                color="#f3e2c8"
+                transparent
+                opacity={0.028}
+                depthWrite={false}
+                side={THREE.DoubleSide}
+                blending={THREE.AdditiveBlending}
+              />
             </mesh>
+          </group>
+        ))}
+    </group>
+  );
+}
+
+function ZoneHoverOverlays({
+  zones,
+  level,
+  hoveredZoneId,
+  onZoneHover,
+  onZoneSelect,
+}: {
+  zones: HallZone[];
+  level: ViewLevel;
+  hoveredZoneId: string | null;
+  onZoneHover: (zone: HallZone | null) => void;
+  onZoneSelect: (zone: HallZone) => void;
+}) {
+  if (level !== 'overview') return null;
+
+  return (
+    <group>
+      {zones.map((zone) => {
+        const w = zone.bounds.maxX - zone.bounds.minX;
+        const d = zone.bounds.maxZ - zone.bounds.minZ;
+        const cx = zone.bounds.centerX;
+        const cz = zone.bounds.centerZ;
+        const y = zone.bounds.maxY + 0.95;
+        const isHovered = hoveredZoneId === zone.id;
+
+        return (
+          <group key={zone.id} position={[cx, y, cz]}>
+            {/* Invisible generous hit plane for smooth zone picking in overview */}
+            <mesh
+              rotation={[-Math.PI / 2, 0, 0]}
+              onPointerMove={(e) => {
+                e.stopPropagation();
+                if (!isHovered) onZoneHover(zone);
+                document.body.style.cursor = 'pointer';
+              }}
+              onPointerOut={() => {
+                onZoneHover(null);
+                document.body.style.cursor = 'auto';
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onZoneSelect(zone);
+              }}
+            >
+              <planeGeometry args={[w, d]} />
+              <meshBasicMaterial
+                color={zone.isVip ? '#e0a44b' : '#ffffff'}
+                transparent
+                opacity={isHovered ? 0.12 : 0.015}
+                depthWrite={false}
+              />
+            </mesh>
+
+            {/* Crisp luminous architectural outline border when hovering a zone (matching reference video!) */}
+            {isHovered && (
+              <group position={[0, 0.04, 0]}>
+                <mesh position={[0, 0, -d / 2]}>
+                  <boxGeometry args={[w, 0.05, 0.09]} />
+                  <meshBasicMaterial color="#fff7e6" />
+                </mesh>
+                <mesh position={[0, 0, d / 2]}>
+                  <boxGeometry args={[w, 0.05, 0.09]} />
+                  <meshBasicMaterial color="#fff7e6" />
+                </mesh>
+                <mesh position={[-w / 2, 0, 0]}>
+                  <boxGeometry args={[0.09, 0.05, d]} />
+                  <meshBasicMaterial color="#fff7e6" />
+                </mesh>
+                <mesh position={[w / 2, 0, 0]}>
+                  <boxGeometry args={[0.09, 0.05, d]} />
+                  <meshBasicMaterial color="#fff7e6" />
+                </mesh>
+              </group>
+            )}
           </group>
         );
       })}
-
-      <AcousticWallDetails
-        innerHalfW={innerHalfW}
-        frontZ={frontZ}
-        backZ={backZ}
-        ceilingY={ceilingY}
-        screenCenterY={screenCenterY}
-        screenDistanceZ={layout.screenDistanceZ}
-      />
     </group>
   );
 }
@@ -646,16 +759,26 @@ function InstancedSeats({
   layout,
   colsCount,
   seats,
+  zones,
+  level,
+  activeZoneId,
+  hoveredZoneId,
+  focusedSeatId,
   hoveredSeatId,
-  onHoverChange,
-  onSeatClick,
+  onSeatHover,
+  onSeatSelect,
 }: {
   layout: HallLayoutConfig;
   colsCount: number;
   seats: SeatWithStatus[];
+  zones: HallZone[];
+  level: ViewLevel;
+  activeZoneId: string | null;
+  hoveredZoneId: string | null;
+  focusedSeatId: number | null;
   hoveredSeatId: number | null;
-  onHoverChange: (seat: SeatWithStatus | null) => void;
-  onSeatClick: (seat: SeatWithStatus) => void;
+  onSeatHover: (seat: SeatWithStatus | null) => void;
+  onSeatSelect: (seat: SeatWithStatus) => void;
 }) {
   const pedestalRef = useRef<THREE.InstancedMesh>(null);
   const cushionRef = useRef<THREE.InstancedMesh>(null);
@@ -676,27 +799,35 @@ function InstancedSeats({
     [layout, colsCount, seats]
   );
 
-  // Sculpted beveled modern cinema recliner geometries
-  const pedestalGeo = useMemo(() => new THREE.CylinderGeometry(0.11, 0.16, 0.22, 10), []);
+  const hoveredZoneSeatIds = useMemo(
+    () => zones.find((z) => z.id === hoveredZoneId)?.seatIds ?? null,
+    [zones, hoveredZoneId]
+  );
+  const activeZoneSeatIds = useMemo(
+    () => zones.find((z) => z.id === activeZoneId)?.seatIds ?? null,
+    [zones, activeZoneId]
+  );
+
+  const pedestalGeo = useMemo(() => new THREE.CylinderGeometry(0.1, 0.15, 0.22, 10), []);
   const cushionGeo = useMemo(() => createBeveledBoxGeometry(0.62, 0.18, 0.56, 0.08, 0.03), []);
   const backrestGeo = useMemo(() => createBeveledBoxGeometry(0.6, 0.58, 0.15, 0.09, 0.03), []);
   const headrestGeo = useMemo(() => createBeveledBoxGeometry(0.46, 0.2, 0.16, 0.08, 0.035), []);
   const armGeo = useMemo(() => createBeveledBoxGeometry(0.1, 0.3, 0.52, 0.04, 0.02), []);
 
   const fabricMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.52, metalness: 0.08 }),
+    () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5, metalness: 0.08 }),
     []
   );
   const headrestMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.42, metalness: 0.12 }),
+    () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, metalness: 0.12 }),
     []
   );
   const armMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#242530', roughness: 0.58, metalness: 0.28 }),
+    () => new THREE.MeshStandardMaterial({ color: '#20222d', roughness: 0.55, metalness: 0.3 }),
     []
   );
   const pedestalMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#17181f', roughness: 0.65, metalness: 0.45 }),
+    () => new THREE.MeshStandardMaterial({ color: '#15161e', roughness: 0.65, metalness: 0.45 }),
     []
   );
 
@@ -728,53 +859,49 @@ function InstancedSeats({
 
     seats.forEach((seat, i) => {
       const t = transforms[i];
-      const isHovered = seat.id === hoveredSeatId;
+      const isHovered = level !== 'overview' && seat.id === hoveredSeatId;
+      const isFocused = level === 'seat' && seat.id === focusedSeatId;
       const isMine = seat.status === 'mine';
-      const liftY = isMine ? 0.09 : isHovered && (seat.status === 'available' || isMine) ? 0.045 : 0;
+      const inHoveredZone = level === 'overview' && Boolean(hoveredZoneSeatIds?.has(seat.id));
+      const inActiveZone = level === 'section' && Boolean(activeZoneSeatIds?.has(seat.id));
+
+      const liftY = isMine ? 0.09 : isHovered ? 0.06 : 0;
       const isVip = seat.seatType === 'vip';
       const widthScale = isVip ? 1.15 : seat.seatType === 'accessible' ? 0.94 : 1.0;
       const depthScale = isVip ? 1.1 : 1.0;
       const backScale = isVip ? 1.12 : 1.0;
 
-      const color = getSeatColor(seat, isHovered);
-      const headColor = getHeadrestColor(seat);
+      const palette = getSeatPalette(seat, isHovered, isFocused, inHoveredZone, inActiveZone);
 
-      // Metallic floor pedestal
       dummy.position.set(t.x, t.y + 0.2 + liftY * 0.4, t.z + 0.02);
       dummy.rotation.set(0, t.rotationY, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       pedestal.setMatrixAt(i, dummy.matrix);
 
-      // Contoured cushion
       dummy.position.set(t.x, t.y + 0.34 + liftY, t.z);
       dummy.rotation.set(0.04, t.rotationY, 0);
       dummy.scale.set(widthScale, 1, depthScale);
       dummy.updateMatrix();
       cushion.setMatrixAt(i, dummy.matrix);
-      cushion.setColorAt(i, color);
+      cushion.setColorAt(i, palette.body);
 
-      // Reclined sculpted backrest
       localOffset.set(0, 0.33 * backScale, 0.25 * depthScale).applyAxisAngle(UP_AXIS, t.rotationY);
       dummy.position.set(t.x + localOffset.x, t.y + 0.34 + liftY + localOffset.y, t.z + localOffset.z);
       dummy.rotation.set(-0.18, t.rotationY, 0);
       dummy.scale.set(widthScale, backScale, 1);
       dummy.updateMatrix();
       backrest.setMatrixAt(i, dummy.matrix);
-      backrest.setColorAt(i, color);
+      backrest.setColorAt(i, palette.body);
 
-      // Plush headrest bolster
-      localOffset
-        .set(0, 0.66 * backScale, 0.31 * depthScale)
-        .applyAxisAngle(UP_AXIS, t.rotationY);
+      localOffset.set(0, 0.66 * backScale, 0.31 * depthScale).applyAxisAngle(UP_AXIS, t.rotationY);
       dummy.position.set(t.x + localOffset.x, t.y + 0.34 + liftY + localOffset.y, t.z + localOffset.z);
       dummy.rotation.set(-0.12, t.rotationY, 0);
       dummy.scale.set(isVip ? 1.18 : 1.0, isVip ? 1.16 : 0.95, 1);
       dummy.updateMatrix();
       headrest.setMatrixAt(i, dummy.matrix);
-      headrest.setColorAt(i, headColor);
+      headrest.setColorAt(i, palette.head);
 
-      // Left & right padded armrests
       const armOffset = 0.34 * widthScale;
       localOffset.set(-armOffset, 0.13, 0.02).applyAxisAngle(UP_AXIS, t.rotationY);
       dummy.position.set(t.x + localOffset.x, t.y + 0.34 + liftY + localOffset.y, t.z + localOffset.z);
@@ -795,35 +922,40 @@ function InstancedSeats({
     headrest.instanceMatrix.needsUpdate = true;
     armL.instanceMatrix.needsUpdate = true;
     armR.instanceMatrix.needsUpdate = true;
+    cushion.computeBoundingSphere();
+    backrest.computeBoundingSphere();
+    headrest.computeBoundingSphere();
+    armL.computeBoundingSphere();
+    armR.computeBoundingSphere();
     if (cushion.instanceColor) cushion.instanceColor.needsUpdate = true;
     if (backrest.instanceColor) backrest.instanceColor.needsUpdate = true;
     if (headrest.instanceColor) headrest.instanceColor.needsUpdate = true;
-  }, [seats, transforms, hoveredSeatId]);
+  }, [seats, transforms, level, hoveredSeatId, focusedSeatId, hoveredZoneSeatIds, activeZoneSeatIds]);
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
+    if (level === 'overview') return;
     e.stopPropagation();
     if (e.instanceId === undefined) return;
     const seat = seats[e.instanceId];
     if (!seat || seat.id === hoveredSeatId) return;
-    onHoverChange(seat);
-    const clickable = seat.status === 'available' || seat.status === 'mine';
-    document.body.style.cursor = clickable ? 'pointer' : 'not-allowed';
+    onSeatHover(seat);
+    document.body.style.cursor = seat.status !== 'disabled' ? 'pointer' : 'not-allowed';
   };
 
   const handlePointerOut = () => {
-    if (hoveredSeatId !== null) {
-      onHoverChange(null);
-    }
+    if (level === 'overview') return;
+    if (hoveredSeatId !== null) onSeatHover(null);
     document.body.style.cursor = 'auto';
   };
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
+    if (level === 'overview') return;
     e.stopPropagation();
-    if (e.delta > 5) return;
+    if (e.delta > 6) return;
     if (e.instanceId === undefined) return;
     const seat = seats[e.instanceId];
-    if (seat) {
-      onSeatClick(seat);
+    if (seat && seat.status !== 'disabled') {
+      onSeatSelect(seat);
     }
   };
 
@@ -865,129 +997,132 @@ function InstancedSeats({
         onPointerOut={handlePointerOut}
         onClick={handleClick}
       />
-      <instancedMesh ref={armLeftRef} args={[armGeo, armMat, seats.length]} />
-      <instancedMesh ref={armRightRef} args={[armGeo, armMat, seats.length]} />
+      <instancedMesh
+        ref={armLeftRef}
+        args={[armGeo, armMat, seats.length]}
+        onPointerMove={handlePointerMove}
+        onPointerOut={handlePointerOut}
+        onClick={handleClick}
+      />
+      <instancedMesh
+        ref={armRightRef}
+        args={[armGeo, armMat, seats.length]}
+        onPointerMove={handlePointerMove}
+        onPointerOut={handlePointerOut}
+        onClick={handleClick}
+      />
 
-      {/* Golden floor selection halo + subtle overhead beacon for buyer's chosen seats */}
       {selectedTransforms.map(({ seat, transform }) => (
-        <group key={`halo-${seat.id}`}>
-          <mesh
-            position={[transform.x, transform.y + 0.13, transform.z]}
-            rotation={[-Math.PI / 2, 0, transform.rotationY]}
-          >
-            <ringGeometry args={[0.36, 0.49, 28]} />
-            <meshBasicMaterial color="#ffd07d" transparent opacity={0.9} side={THREE.DoubleSide} />
-          </mesh>
-        </group>
+        <mesh
+          key={`halo-${seat.id}`}
+          position={[transform.x, transform.y + 0.13, transform.z]}
+          rotation={[-Math.PI / 2, 0, transform.rotationY]}
+        >
+          <ringGeometry args={[0.36, 0.49, 28]} />
+          <meshBasicMaterial color="#ffd07d" transparent opacity={0.92} side={THREE.DoubleSide} />
+        </mesh>
       ))}
     </group>
   );
 }
 
-function CameraController({
+// Smooth cubic ease-in-out cinematic camera flight between Overview -> Section -> 360° Seat POV
+function CinematicCameraRig({
   layout,
   rowsCount,
   colsCount,
-  cameraPreset,
-  povSeat,
+  level,
+  activeZone,
+  focusedSeat,
 }: {
   layout: HallLayoutConfig;
   rowsCount: number;
   colsCount: number;
-  cameraPreset: CameraPreset;
-  povSeat: SeatWithStatus | null;
+  level: ViewLevel;
+  activeZone: HallZone | null;
+  focusedSeat: SeatWithStatus | null;
 }) {
   const { camera, gl } = useThree();
-  const controlsRef = useRef<OrbitControlsImpl>(null);
-  const desiredPos = useRef(new THREE.Vector3(0, 5.8, 11.2));
-  const desiredTarget = useRef(new THREE.Vector3(0, 2.5, -2.5));
-  const isTransitioning = useRef(true);
-
-  const povYawRef = useRef(0);
-  const povPitchRef = useRef(0);
-  const povBaseLookRef = useRef(new THREE.Vector3(0, 4.0, layout.screenDistanceZ));
-  const povEyePosRef = useRef(new THREE.Vector3(0, 2, 2));
 
   const totalWidth = computeHallTotalWidth(layout, colsCount);
-  const innerHalfW = totalWidth / 2 + 2.8;
+  const innerHalfW = totalWidth / 2 + 2.9;
   const depthZ = (rowsCount - 1) * layout.rowSpacing;
-  const backZ = depthZ + 3.4;
+  const backZ = depthZ + 3.6;
   const maxY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxY + 5.8;
-  const screenCenterY = 1.05 + layout.screenHeight / 2;
+  const ceilingY = maxY + 6.4;
+  const screenCenterY = 1.15 + layout.screenHeight / 2;
 
-  // Hard interior envelope bounds: camera can NEVER exit the hall or expose the outer box
-  const bounds = useMemo(
-    () => ({
-      minX: -(innerHalfW - 0.85),
-      maxX: innerHalfW - 0.85,
-      minY: 1.15,
-      maxY: ceilingY - 0.65,
-      minZ: layout.screenDistanceZ + 1.6,
-      maxZ: backZ - 0.75,
-    }),
-    [innerHalfW, ceilingY, layout.screenDistanceZ, backZ]
-  );
+  const flightStartPos = useRef(new THREE.Vector3(0, ceilingY + 5.8, depthZ * 0.55));
+  const flightEndPos = useRef(new THREE.Vector3(0, ceilingY + 5.8, depthZ * 0.55));
+  const flightStartTarget = useRef(new THREE.Vector3(0, 1.2, depthZ * 0.25));
+  const flightEndTarget = useRef(new THREE.Vector3(0, 1.2, depthZ * 0.25));
+  const currentTarget = useRef(new THREE.Vector3(0, 1.2, depthZ * 0.25));
+  const flightProgress = useRef(1);
+  const flightDuration = useRef(0.95);
+  const initialized = useRef(false);
 
-  // Per-preset tight orbital constraints so movement feels guided, smooth and never breaks frame
-  const presetLimits = useMemo(() => {
-    switch (cameraPreset) {
-      case 'aerial':
-        return { minDist: 5.0, maxDist: 10.5, minPolar: 0.22, maxPolar: 1.05, minAz: -0.75, maxAz: 0.75 };
-      case 'vip':
-        return { minDist: 3.5, maxDist: 7.5, minPolar: 0.9, maxPolar: 1.48, minAz: -0.55, maxAz: 0.55 };
-      case 'front':
-        return { minDist: 5.0, maxDist: 11.0, minPolar: 0.82, maxPolar: 1.45, minAz: -Math.PI, maxAz: Math.PI };
-      case 'panoramic':
-      default:
-        return { minDist: 5.5, maxDist: 11.8, minPolar: 0.78, maxPolar: 1.44, minAz: -0.62, maxAz: 0.62 };
-    }
-  }, [cameraPreset]);
+  // Interactive look-around offsets: full 360° yaw in Seat POV, gentle clamped pan/tilt in Section
+  const lookYawRef = useRef(0);
+  const lookPitchRef = useRef(0);
+  const sectionPanXRef = useRef(0);
 
   useEffect(() => {
-    povYawRef.current = 0;
-    povPitchRef.current = 0;
+    lookYawRef.current = 0;
+    lookPitchRef.current = 0;
+    sectionPanXRef.current = 0;
 
-    if (povSeat) {
+    const nextPos = new THREE.Vector3();
+    const nextTarget = new THREE.Vector3();
+
+    if (level === 'seat' && focusedSeat) {
       const t = computeSeatTransform(layout, {
-        rowIndex: povSeat.gridY,
-        colIndex: povSeat.gridX,
+        rowIndex: focusedSeat.gridY,
+        colIndex: focusedSeat.gridX,
         totalCols: colsCount,
       });
-      povEyePosRef.current.set(t.x, t.y + 1.24, t.z - 0.08);
-      povBaseLookRef.current.set(0, screenCenterY, layout.screenDistanceZ);
-      desiredPos.current.copy(povEyePosRef.current);
-      desiredTarget.current.copy(povBaseLookRef.current);
-    } else if (cameraPreset === 'aerial') {
-      // High interior vantage right below the acoustic baffles for effortless 3D seat picking
-      desiredPos.current.set(0, ceilingY - 0.85, depthZ * 0.82 + 1.2);
-      desiredTarget.current.set(0, maxY * 0.35, depthZ * 0.38);
-    } else if (cameraPreset === 'vip') {
-      // Focused view highlighting the plush VIP tier and screen framing
-      const vipRowY = Math.max(0, rowsCount - 2) * layout.rowElevationStep;
-      const vipRowZ = Math.max(0, rowsCount - 2) * layout.rowSpacing;
-      desiredPos.current.set(3.2, vipRowY + 2.35, Math.min(bounds.maxZ - 0.2, vipRowZ + 2.5));
-      desiredTarget.current.set(0, vipRowY + 0.9, vipRowZ - 3.6);
-    } else if (cameraPreset === 'front') {
-      // Looking from the stage apron up the full stadium seating
-      desiredPos.current.set(0, 3.8, layout.screenDistanceZ + 2.5);
-      desiredTarget.current.set(0, maxY * 0.52 + 0.6, depthZ * 0.56);
+      nextPos.set(t.x, t.y + 1.26, t.z - 0.06);
+      nextTarget.set(0, screenCenterY, layout.screenDistanceZ);
+      flightDuration.current = 0.85;
+    } else if (level === 'section' && activeZone) {
+      const b = activeZone.bounds;
+      // Stand behind & slightly above the selected zone looking across its seats toward the screen!
+      const camX = THREE.MathUtils.clamp(b.centerX * 0.55, -(innerHalfW - 1.2), innerHalfW - 1.2);
+      const camY = Math.min(ceilingY - 0.85, b.maxY + 3.4);
+      const camZ = Math.min(backZ - 0.7, b.maxZ + 3.6);
+      nextPos.set(camX, camY, camZ);
+      nextTarget.set(b.centerX * 0.65, b.centerY + 0.6, Math.min(b.minZ - 1.5, b.centerZ - 2.6));
+      flightDuration.current = 0.9;
     } else {
-      // Panorámica: warm mezzanine interior view looking across every row straight at the screen
-      desiredPos.current.set(3.8, maxY + 3.8, bounds.maxZ - 0.25);
-      desiredTarget.current.set(0, screenCenterY - 0.8, layout.screenDistanceZ + 4.4);
+      // Level 1 Overview: clean high architectural overview looking straight down into the entire cinema
+      // (walls & ceiling use FrontSide so from above they are invisible, revealing the clean glowing interior!)
+      nextPos.set(0, ceilingY + 8.5, depthZ * 0.72 + 4.4);
+      nextTarget.set(0, maxY * 0.25, depthZ * 0.12 - 0.8);
+      flightDuration.current = 0.95;
     }
 
-    // Clamp target pose strictly inside interior bounds as well
-    desiredPos.current.x = THREE.MathUtils.clamp(desiredPos.current.x, bounds.minX, bounds.maxX);
-    desiredPos.current.y = THREE.MathUtils.clamp(desiredPos.current.y, bounds.minY, bounds.maxY);
-    desiredPos.current.z = THREE.MathUtils.clamp(desiredPos.current.z, bounds.minZ, bounds.maxZ);
-    isTransitioning.current = true;
-  }, [layout, rowsCount, colsCount, cameraPreset, povSeat, depthZ, maxY, ceilingY, screenCenterY, bounds]);
+    if (!initialized.current) {
+      initialized.current = true;
+      camera.position.copy(nextPos);
+      currentTarget.current.copy(nextTarget);
+      camera.lookAt(nextTarget);
+      flightStartPos.current.copy(nextPos);
+      flightEndPos.current.copy(nextPos);
+      flightStartTarget.current.copy(nextTarget);
+      flightEndTarget.current.copy(nextTarget);
+      flightProgress.current = 1;
+      return;
+    }
 
-  // Clamped in-place head-turn drag listener while in Seat POV mode
+    flightStartPos.current.copy(camera.position);
+    flightStartTarget.current.copy(currentTarget.current);
+    flightEndPos.current.copy(nextPos);
+    flightEndTarget.current.copy(nextTarget);
+    flightProgress.current = 0;
+  }, [level, activeZone, focusedSeat, layout, colsCount, innerHalfW, depthZ, backZ, maxY, ceilingY, screenCenterY, camera]);
+
+  // Smooth drag look-around: 360° in Seat POV, gentle bounded look in Section, locked in Overview
   useEffect(() => {
-    if (!povSeat) return;
+    if (level === 'overview') return;
     const dom = gl.domElement;
     let dragging = false;
     let lastX = 0;
@@ -998,17 +1133,37 @@ function CameraController({
       lastX = e.clientX;
       lastY = e.clientY;
     };
+
     const onMove = (e: PointerEvent) => {
       if (!dragging) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-      const maxYaw = THREE.MathUtils.degToRad(34);
-      const maxPitch = THREE.MathUtils.degToRad(18);
-      povYawRef.current = THREE.MathUtils.clamp(povYawRef.current - dx * 0.004, -maxYaw, maxYaw);
-      povPitchRef.current = THREE.MathUtils.clamp(povPitchRef.current - dy * 0.003, -maxPitch, maxPitch);
+
+      if (level === 'seat') {
+        // Full 360-degree smooth horizontal head turn + generous look up/down inside the cinema!
+        lookYawRef.current += dx * 0.0048;
+        lookPitchRef.current = THREE.MathUtils.clamp(
+          lookPitchRef.current + dy * 0.0036,
+          THREE.MathUtils.degToRad(-28),
+          THREE.MathUtils.degToRad(48)
+        );
+      } else if (level === 'section') {
+        // Gentle clamped framing shift within the section (never escapes the hall!)
+        sectionPanXRef.current = THREE.MathUtils.clamp(
+          sectionPanXRef.current - dx * 0.012,
+          -2.6,
+          2.6
+        );
+        lookPitchRef.current = THREE.MathUtils.clamp(
+          lookPitchRef.current - dy * 0.008,
+          -1.4,
+          1.6
+        );
+      }
     };
+
     const onUp = () => {
       dragging = false;
     };
@@ -1021,108 +1176,100 @@ function CameraController({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
-  }, [povSeat, gl]);
+  }, [level, gl]);
 
   useFrame((_, delta) => {
-    const step = Math.min(1, delta * 5.2);
+    const dt = Math.min(delta, 0.05);
 
-    if (povSeat) {
-      camera.position.lerp(povEyePosRef.current, step);
-      const baseDir = povBaseLookRef.current.clone().sub(povEyePosRef.current).normalize();
+    if (flightProgress.current < 1) {
+      flightProgress.current = Math.min(1, flightProgress.current + dt / flightDuration.current);
+      // Cubic ease-in-out for cinema-grade smooth flight
+      const p = flightProgress.current;
+      const eased = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+
+      camera.position.lerpVectors(flightStartPos.current, flightEndPos.current, eased);
+      currentTarget.current.lerpVectors(flightStartTarget.current, flightEndTarget.current, eased);
+      camera.lookAt(currentTarget.current);
+      return;
+    }
+
+    if (level === 'seat') {
+      // Full 360° look-around anchored at exact seat eye position
+      const baseDir = flightEndTarget.current.clone().sub(flightEndPos.current).normalize();
       const baseYaw = Math.atan2(baseDir.x, baseDir.z);
       const basePitch = Math.asin(THREE.MathUtils.clamp(baseDir.y, -0.95, 0.95));
-      const yaw = baseYaw + povYawRef.current;
-      const pitch = THREE.MathUtils.clamp(basePitch + povPitchRef.current, -0.75, 0.75);
+      const yaw = baseYaw + lookYawRef.current;
+      const pitch = THREE.MathUtils.clamp(basePitch + lookPitchRef.current, -1.05, 1.15);
 
       const lookDir = new THREE.Vector3(
         Math.cos(pitch) * Math.sin(yaw),
         Math.sin(pitch),
         Math.cos(pitch) * Math.cos(yaw)
       );
-      const lookPoint = camera.position.clone().add(lookDir.multiplyScalar(10));
-      camera.lookAt(lookPoint);
-      return;
-    }
-
-    const controls = controlsRef.current;
-    if (!controls) return;
-
-    if (isTransitioning.current) {
-      camera.position.lerp(desiredPos.current, step);
-      controls.target.lerp(desiredTarget.current, step);
-      controls.update();
-
-      if (
-        camera.position.distanceTo(desiredPos.current) < 0.04 &&
-        controls.target.distanceTo(desiredTarget.current) < 0.04
-      ) {
-        camera.position.copy(desiredPos.current);
-        controls.target.copy(desiredTarget.current);
-        controls.update();
-        isTransitioning.current = false;
-      }
-    }
-
-    // Hard interior containment every frame: zooming or dragging can NEVER leave the room
-    const clampedX = THREE.MathUtils.clamp(camera.position.x, bounds.minX, bounds.maxX);
-    const clampedY = THREE.MathUtils.clamp(camera.position.y, bounds.minY, bounds.maxY);
-    const clampedZ = THREE.MathUtils.clamp(camera.position.z, bounds.minZ, bounds.maxZ);
-    if (
-      clampedX !== camera.position.x ||
-      clampedY !== camera.position.y ||
-      clampedZ !== camera.position.z
-    ) {
-      camera.position.set(clampedX, clampedY, clampedZ);
-      controls.update();
+      currentTarget.current.copy(flightEndPos.current).add(lookDir.multiplyScalar(12));
+      camera.position.copy(flightEndPos.current);
+      camera.lookAt(currentTarget.current);
+    } else if (level === 'section') {
+      const targetCamX = THREE.MathUtils.clamp(
+        flightEndPos.current.x + sectionPanXRef.current,
+        -(innerHalfW - 0.95),
+        innerHalfW - 0.95
+      );
+      const targetPos = new THREE.Vector3(targetCamX, flightEndPos.current.y, flightEndPos.current.z);
+      const lookTarget = new THREE.Vector3(
+        flightEndTarget.current.x + sectionPanXRef.current * 0.55,
+        flightEndTarget.current.y + lookPitchRef.current,
+        flightEndTarget.current.z
+      );
+      camera.position.lerp(targetPos, Math.min(1, dt * 8));
+      currentTarget.current.lerp(lookTarget, Math.min(1, dt * 8));
+      camera.lookAt(currentTarget.current);
+    } else {
+      camera.position.copy(flightEndPos.current);
+      camera.lookAt(flightEndTarget.current);
     }
   });
 
-  return (
-    <OrbitControls
-      ref={controlsRef}
-      makeDefault
-      enabled={!povSeat}
-      enableDamping
-      dampingFactor={0.09}
-      enablePan={false}
-      rotateSpeed={0.55}
-      zoomSpeed={0.65}
-      minDistance={presetLimits.minDist}
-      maxDistance={presetLimits.maxDist}
-      minPolarAngle={presetLimits.minPolar}
-      maxPolarAngle={presetLimits.maxPolar}
-      minAzimuthAngle={presetLimits.minAz}
-      maxAzimuthAngle={presetLimits.maxAz}
-      onStart={() => {
-        isTransitioning.current = false;
-      }}
-    />
-  );
+  return null;
 }
 
 export function TheaterScene3D({
   layout,
   rowsCount,
   colsCount,
+  hallName,
   movieTitle,
   seats,
-  cameraPreset,
-  povSeatId,
-  onSeatClick,
+  zones,
+  level,
+  activeZoneId,
+  focusedSeatId,
+  hoveredZoneId,
+  onZoneHover,
+  onZoneSelect,
   onSeatHover,
+  onSeatSelect,
   onContextLost,
 }: TheaterScene3DProps) {
   const [hoveredSeatId, setHoveredSeatId] = useState<number | null>(null);
 
-  const povSeat = useMemo(
-    () => (povSeatId ? seats.find((s) => s.id === povSeatId) ?? null : null),
-    [povSeatId, seats]
+  const activeZone = useMemo(
+    () => (activeZoneId ? zones.find((z) => z.id === activeZoneId) ?? null : null),
+    [activeZoneId, zones]
   );
+
+  const focusedSeat = useMemo(
+    () => (focusedSeatId ? seats.find((s) => s.id === focusedSeatId) ?? null : null),
+    [focusedSeatId, seats]
+  );
+
+  const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
+  const ceilingY = maxStepY + 6.4;
 
   return (
     <Canvas
       dpr={[1, 2]}
-      camera={{ fov: 54, near: 0.1, far: 65, position: [3.8, 6.2, 12.2] }}
+      camera={{ fov: 56, near: 0.1, far: 85 }}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping }}
       style={{ width: '100%', height: '100%', display: 'block' }}
       onCreated={({ gl }) => {
@@ -1136,33 +1283,53 @@ export function TheaterScene3D({
         );
       }}
     >
-      <color attach="background" args={['#09090d']} />
-      <fog attach="fog" args={['#09090d', 22, 46]} />
+      <color attach="background" args={['#08090d']} />
+      <fog attach="fog" args={['#08090d', 28, 66]} />
 
-      <ambientLight intensity={0.62} color="#dcd5c8" />
-      <hemisphereLight args={['#f5e8d4', '#161822', 0.58]} />
-      <directionalLight position={[5, 11, 8]} intensity={0.95} color="#fff5e3" />
-      <directionalLight position={[-6, 9, -2]} intensity={0.45} color="#9db8de" />
+      <ambientLight intensity={0.62} color="#dcd6cc" />
+      <hemisphereLight args={['#f5ebd8', '#151824', 0.6]} />
+      <directionalLight position={[6, 15, 10]} intensity={0.9} color="#fff5e6" />
+      <directionalLight position={[-7, 12, -3]} intensity={0.45} color="#9db8e0" />
 
-      <ProjectionScreen layout={layout} movieTitle={movieTitle} />
-      <HallArchitecture layout={layout} rowsCount={rowsCount} colsCount={colsCount} />
+      <StageAndScreen layout={layout} movieTitle={movieTitle} ceilingY={ceilingY} />
+      <ArchitecturalInterior
+        layout={layout}
+        rowsCount={rowsCount}
+        colsCount={colsCount}
+        hallName={hallName}
+        movieTitle={movieTitle}
+        showCeilingFixtures={level !== 'overview'}
+      />
       <InstancedSeats
         layout={layout}
         colsCount={colsCount}
         seats={seats}
+        zones={zones}
+        level={level}
+        activeZoneId={activeZoneId}
+        hoveredZoneId={hoveredZoneId}
+        focusedSeatId={focusedSeatId}
         hoveredSeatId={hoveredSeatId}
-        onHoverChange={(seat) => {
+        onSeatHover={(seat) => {
           setHoveredSeatId(seat?.id ?? null);
           onSeatHover(seat);
         }}
-        onSeatClick={onSeatClick}
+        onSeatSelect={onSeatSelect}
       />
-      <CameraController
+      <ZoneHoverOverlays
+        zones={zones}
+        level={level}
+        hoveredZoneId={hoveredZoneId}
+        onZoneHover={onZoneHover}
+        onZoneSelect={onZoneSelect}
+      />
+      <CinematicCameraRig
         layout={layout}
         rowsCount={rowsCount}
         colsCount={colsCount}
-        cameraPreset={cameraPreset}
-        povSeat={povSeat}
+        level={level}
+        activeZone={activeZone}
+        focusedSeat={focusedSeat}
       />
     </Canvas>
   );
