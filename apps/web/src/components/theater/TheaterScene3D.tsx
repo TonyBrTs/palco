@@ -342,7 +342,7 @@ function RealisticHallInterior({
   const hallDepth = backZ - frontZ;
   const centerZ = (frontZ + backZ) / 2;
   const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxStepY + 6.0;
+  const ceilingY = maxStepY + 7.2;
   const screenCenterY = 1.1 + layout.screenHeight / 2;
 
   const carpetMat = useMemo(
@@ -1087,7 +1087,7 @@ function BoundedCinemaCamera({
   const depthZ = (rowsCount - 1) * layout.rowSpacing;
   const backZ = depthZ + 3.5;
   const maxY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxY + 6.0;
+  const ceilingY = maxY + 7.2;
   const screenCenterY = 1.1 + layout.screenHeight / 2;
 
   const flightStartPos = useRef(new THREE.Vector3(0, maxY + 3.4, backZ - 0.8));
@@ -1120,17 +1120,17 @@ function BoundedCinemaCamera({
       nextPos.set(t.x, t.y + 1.24, t.z - 0.06);
       nextTarget.set(0, screenCenterY, layout.screenDistanceZ);
     } else if (viewAngle === 'elevated') {
-      // High rear mezzanine interior view (just beneath ceiling) for effortless full-room seat picking
-      nextPos.set(0, ceilingY - 0.75, backZ - 0.7);
-      nextTarget.set(0, maxY * 0.25 + 0.4, depthZ * 0.34);
+      // Steep top-down interior seating view right under the ceiling for ultra-fast seat picking
+      nextPos.set(0, ceilingY - 0.35, depthZ * 0.78 + 1.8);
+      nextTarget.set(0, maxY * 0.25, depthZ * 0.34);
     } else if (viewAngle === 'front') {
       // Standing in front of the screen looking cleanly up the raked stadium seating
       nextPos.set(0, 3.6, layout.screenDistanceZ + 2.4);
       nextTarget.set(0, maxY * 0.52 + 0.6, depthZ * 0.58);
     } else {
-      // Default 'auditorium': cinematic rear-center interior framing showing all seats + screen
-      nextPos.set(0, maxY + 3.25, backZ - 0.72);
-      nextTarget.set(0, screenCenterY - 0.9, layout.screenDistanceZ + 3.2);
+      // Default 'auditorium': high elevated mezzanine view showing every row clearly separated + screen
+      nextPos.set(0, ceilingY - 0.55, backZ - 0.55);
+      nextTarget.set(0, maxY * 0.28 + 0.5, depthZ * 0.16);
     }
 
     if (!initialized.current) {
@@ -1279,7 +1279,7 @@ export function TheaterScene3D({
   );
 
   const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxStepY + 6.0;
+  const ceilingY = maxStepY + 7.2;
 
   return (
     <Canvas
