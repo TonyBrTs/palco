@@ -13,6 +13,8 @@
     "@palco/shared": "*",
     "@react-three/drei": "^10.0.6",
     "@react-three/fiber": "^9.1.0",
+    "@react-three/postprocessing": "^3.0.4",
+    "postprocessing": "^6.39.6",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
