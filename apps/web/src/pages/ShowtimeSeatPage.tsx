@@ -409,7 +409,7 @@ export function ShowtimeSeatPage() {
         </div>
 
         {/* Bottom Minimalist Floating Dock */}
-        <div className="pointer-events-none absolute bottom-5 inset-x-3 z-20 flex flex-col items-center gap-2">
+        <div className="pointer-events-none absolute bottom-3 inset-x-3 z-20 flex flex-col items-center gap-1.5">
           {!focusedSeat ? (
             <>
               <p className="rounded-full bg-[#0c0d13]/72 backdrop-blur-md border border-white/10 px-3.5 py-1 text-[11px] text-[var(--text-secondary)]">

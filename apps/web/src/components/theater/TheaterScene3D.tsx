@@ -334,15 +334,15 @@ function RealisticHallInterior({
   useEffect(() => () => carpetPbr.dispose(), [carpetPbr]);
 
   const totalWidth = computeHallTotalWidth(layout, colsCount);
-  const innerHalfW = totalWidth / 2 + 2.75;
+  const innerHalfW = totalWidth / 2 + 3.6;
   const hallWidth = innerHalfW * 2;
   const depthZ = (rowsCount - 1) * layout.rowSpacing;
-  const backZ = depthZ + 3.5;
+  const backZ = depthZ + 6.8;
   const frontZ = layout.screenDistanceZ - 0.45;
   const hallDepth = backZ - frontZ;
   const centerZ = (frontZ + backZ) / 2;
   const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxStepY + 7.2;
+  const ceilingY = maxStepY + 8.2;
   const screenCenterY = 1.1 + layout.screenHeight / 2;
 
   const carpetMat = useMemo(
@@ -523,8 +523,8 @@ function RealisticHallInterior({
       })}
 
       {/* Rear mezzanine landing */}
-      <mesh position={[0, maxStepY / 2 - 0.02, backZ - 1.2]} material={carpetMat} receiveShadow>
-        <boxGeometry args={[hallWidth - 0.2, maxStepY + 0.28, 2.4]} />
+      <mesh position={[0, maxStepY / 2 - 0.02, backZ - 2.85]} material={carpetMat} receiveShadow>
+        <boxGeometry args={[hallWidth - 0.2, maxStepY + 0.28, 5.7]} />
       </mesh>
 
       {/* Low-glare warm aisle step lights */}
@@ -1083,11 +1083,11 @@ function BoundedCinemaCamera({
   const { camera, gl } = useThree();
 
   const totalWidth = computeHallTotalWidth(layout, colsCount);
-  const innerHalfW = totalWidth / 2 + 2.75;
+  const innerHalfW = totalWidth / 2 + 3.6;
   const depthZ = (rowsCount - 1) * layout.rowSpacing;
-  const backZ = depthZ + 3.5;
+  const backZ = depthZ + 6.8;
   const maxY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxY + 7.2;
+  const ceilingY = maxY + 8.2;
   const screenCenterY = 1.1 + layout.screenHeight / 2;
 
   const flightStartPos = useRef(new THREE.Vector3(0, maxY + 3.4, backZ - 0.8));
@@ -1120,17 +1120,17 @@ function BoundedCinemaCamera({
       nextPos.set(t.x, t.y + 1.24, t.z - 0.06);
       nextTarget.set(0, screenCenterY, layout.screenDistanceZ);
     } else if (viewAngle === 'elevated') {
-      // Steep top-down interior seating view right under the ceiling for ultra-fast seat picking
-      nextPos.set(0, ceilingY - 0.35, depthZ * 0.78 + 1.8);
-      nextTarget.set(0, maxY * 0.25, depthZ * 0.34);
+      // Wide high interior overview framing 100% of rows (A..last) and side edges with generous safe margin
+      nextPos.set(0, ceilingY - 0.45, backZ - 0.9);
+      nextTarget.set(0, maxY * 0.25, depthZ * 0.48);
     } else if (viewAngle === 'front') {
-      // Standing in front of the screen looking cleanly up the raked stadium seating
-      nextPos.set(0, 3.6, layout.screenDistanceZ + 2.4);
-      nextTarget.set(0, maxY * 0.52 + 0.6, depthZ * 0.58);
+      // Standing in front of the screen looking cleanly up the entire stadium seating
+      nextPos.set(0, 4.2, layout.screenDistanceZ + 1.4);
+      nextTarget.set(0, maxY * 0.48 + 0.5, depthZ * 0.54);
     } else {
-      // Default 'auditorium': high elevated mezzanine view showing every row clearly separated + screen
-      nextPos.set(0, ceilingY - 0.55, backZ - 0.55);
-      nextTarget.set(0, maxY * 0.28 + 0.5, depthZ * 0.16);
+      // Default 'auditorium': elevated rear mezzanine angle framing ALL rows (A..last) comfortably above the bottom dock + screen
+      nextPos.set(0, ceilingY - 0.65, backZ - 0.65);
+      nextTarget.set(0, maxY * 0.34 + 0.35, depthZ * 0.32);
     }
 
     if (!initialized.current) {
@@ -1279,13 +1279,13 @@ export function TheaterScene3D({
   );
 
   const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxStepY + 7.2;
+  const ceilingY = maxStepY + 8.2;
 
   return (
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ fov: 56, near: 0.1, far: 75 }}
+      camera={{ fov: 60, near: 0.1, far: 85 }}
       gl={{
         antialias: true,
         powerPreference: 'high-performance',
