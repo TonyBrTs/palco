@@ -1,20 +1,42 @@
 :root {
-  --bg-base: #0f0f11;
-  --surface-1: #18181c;
-  --surface-2: #232329;
-  --border-subtle: #2e2e36;
-  --border-strong: #454552;
-  --accent-gold: #e0a44b;
-  --accent-gold-hover: #eab564;
-  --accent-gold-ink: #12100c;
-  --text-primary: #f4f1ea;
-  --text-secondary: #b8b4ac;
-  --status-error: #e56b6f;
-  --status-error-bg: #2c1618;
-  --status-ok: #5eb88a;
-  --status-ok-bg: #13261d;
+  /* Core cinema surfaces */
+  --bg-base: #0a0b0e;
+  --bg-elevated: #0f1116;
+  --surface-1: #14161c;
+  --surface-2: #1c1f27;
+  --surface-3: #252934;
 
-  /* Seat semantic colors */
+  /* Borders */
+  --border-subtle: #272a35;
+  --border-strong: #3f4454;
+
+  /* Brand accent (warm projection brass/gold) */
+  --accent-gold: #e0a44b;
+  --accent-gold-hover: #ebb45f;
+  --accent-gold-muted: rgba(224, 164, 75, 0.14);
+  --accent-gold-border: rgba(224, 164, 75, 0.42);
+  --accent-gold-ink: #120f0a;
+
+  /* Typography colors (WCAG AA verified >= 4.5:1) */
+  --text-primary: #f5f1e8;
+  --text-secondary: #c2bdb4;
+  --text-muted: #969189;
+
+  /* Semantic status */
+  --status-ok: #56c78e;
+  --status-ok-bg: #10241a;
+  --status-ok-border: #234f39;
+  --status-error: #ec7a80;
+  --status-error-bg: #2b1417;
+  --status-error-border: #6b2d33;
+  --status-info: #6ca8e6;
+  --status-info-bg: #121e2d;
+  --status-info-border: #274463;
+  --status-warning: #e6b55a;
+  --status-warning-bg: #261e11;
+  --status-warning-border: #5e4822;
+
+  /* Seat semantic colors (3D & 2D synchronized) */
   --seat-standard: #324d6e;
   --seat-vip: #bfa030;
   --seat-accessible: #246a7d;
@@ -22,6 +44,17 @@
   --seat-held: #5c5347;
   --seat-sold: #6e1e26;
 
+  /* Radii hierarchy */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+  --radius-pill: 9999px;
+
+  /* Elevation (used deliberately on modals and floating chrome) */
+  --shadow-elevated: 0 20px 50px rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.32);
+
+  /* Typography */
   --font-display: 'Fraunces', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
