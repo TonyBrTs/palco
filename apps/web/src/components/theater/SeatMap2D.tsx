@@ -30,10 +30,10 @@ function getSeatClasses(seat: SeatWithStatus): string {
     return 'bg-[var(--seat-held)]/65 text-[#e6d5b2] border-[#9d8255] border-dashed cursor-not-allowed opacity-90';
   }
   if (seat.status === 'sold' || seat.status === 'disabled') {
-    return 'bg-[var(--seat-sold)] text-[#686b7a] border-[#2d2f3a] cursor-not-allowed';
+    return 'bg-[var(--seat-sold)] text-[#f2b8bc] border-[#9e353d] cursor-not-allowed opacity-90';
   }
   if (seat.seatType === 'vip') {
-    return 'bg-[var(--seat-vip)] text-[#f9eef0] border-[#a84359] hover:bg-[#96394e] cursor-pointer';
+    return 'bg-[var(--seat-vip)] text-[#f6f0fc] border-[#9a72cc] hover:bg-[#6d4594] cursor-pointer';
   }
   if (seat.seatType === 'accessible') {
     return 'bg-[var(--seat-accessible)] text-[#f0f7ff] border-[#5ba3e0] hover:bg-[#4995d6] cursor-pointer';

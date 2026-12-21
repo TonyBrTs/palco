@@ -414,11 +414,11 @@ export function ShowtimeSeatPage() {
             <>
               <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-full bg-[#0c0d13]/82 backdrop-blur-md border border-white/12 px-4 py-1 text-[11px] text-[var(--text-secondary)]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#5bc496]" aria-hidden="true" />
+                  <span className="h-2 w-3.5 rounded-full bg-[#54c794]" aria-hidden="true" />
                   Disponible
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#dc7f92]" aria-hidden="true" />
+                  <span className="h-2 w-3.5 rounded-full bg-[#b18ae8]" aria-hidden="true" />
                   VIP
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -426,8 +426,8 @@ export function ShowtimeSeatPage() {
                   Tu selección
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#15171e] border border-white/25" aria-hidden="true" />
-                  Ocupado
+                  <span className="h-2 w-3.5 rounded-full bg-[#cc434b]" aria-hidden="true" />
+                  No disponible
                 </span>
               </div>
               <div

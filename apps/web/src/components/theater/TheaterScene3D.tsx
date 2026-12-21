@@ -45,44 +45,44 @@ interface TheaterScene3DProps {
 
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
-// Deep, refined architectural palette with clear contrast between available and occupied seats
+// Deep, refined architectural palette: red = unavailable/sold, royal plum = VIP leather, slate-blue = standard available
 const VELVET_COLORS = {
-  standard: new THREE.Color('#324863'),
+  standard: new THREE.Color('#324a66'),
   standardHover: new THREE.Color('#d8cab0'),
-  accessible: new THREE.Color('#2a5d87'),
+  accessible: new THREE.Color('#2a618f'),
   accessibleHover: new THREE.Color('#7db0dc'),
-  mine: new THREE.Color('#cf9138'),
-  mineHover: new THREE.Color('#e6b25e'),
+  mine: new THREE.Color('#d49438'),
+  mineHover: new THREE.Color('#e8b562'),
   held: new THREE.Color('#5f4c33'),
-  sold: new THREE.Color('#101116'),
-  disabled: new THREE.Color('#0d0e12'),
+  sold: new THREE.Color('#6e1e26'),
+  disabled: new THREE.Color('#121318'),
 };
 
 const LEATHER_COLORS = {
-  vip: new THREE.Color('#6b2230'),
-  vipHover: new THREE.Color('#d6b69d'),
-  mine: new THREE.Color('#c78a32'),
-  mineHover: new THREE.Color('#e0ab58'),
+  vip: new THREE.Color('#513170'),
+  vipHover: new THREE.Color('#ccb8e0'),
+  mine: new THREE.Color('#cc8e34'),
+  mineHover: new THREE.Color('#e3ae5c'),
   held: new THREE.Color('#5a472f'),
-  sold: new THREE.Color('#121013'),
-  disabled: new THREE.Color('#0d0e12'),
+  sold: new THREE.Color('#6b1d24'),
+  disabled: new THREE.Color('#121318'),
 };
 
-// Sleek recessed headrest-crest status indicators (subtle backlit glass markers: lit when available, dark/off when sold)
+// Sleek recessed headrest-crest status indicators (subtle architectural backlit tags)
 const CREST_INDICATOR_COLORS = {
-  standard: new THREE.Color('#5bc496'),
-  vip: new THREE.Color('#dc7f92'),
+  standard: new THREE.Color('#54c794'),
+  vip: new THREE.Color('#b18ae8'),
   accessible: new THREE.Color('#5db5e6'),
   mine: new THREE.Color('#f5c062'),
   held: new THREE.Color('#8c6f42'),
   hover: new THREE.Color('#f7edd8'),
-  sold: new THREE.Color('#121318'),
-  disabled: new THREE.Color('#0e0f13'),
+  sold: new THREE.Color('#cc434b'),
+  disabled: new THREE.Color('#16171e'),
 };
 
 function getCrestIndicatorColor(seat: SeatWithStatus, hovered: boolean, focused: boolean): THREE.Color {
   if (seat.status === 'disabled') return CREST_INDICATOR_COLORS.disabled;
-  if (seat.status === 'sold') return focused ? new THREE.Color('#353844') : CREST_INDICATOR_COLORS.sold;
+  if (seat.status === 'sold') return focused ? new THREE.Color('#e05c64') : CREST_INDICATOR_COLORS.sold;
   if (seat.status === 'held') return CREST_INDICATOR_COLORS.held;
   if (seat.status === 'mine') return CREST_INDICATOR_COLORS.mine;
   if (hovered || focused) return CREST_INDICATOR_COLORS.hover;
@@ -95,7 +95,7 @@ const ARM_BASE_COLOR = new THREE.Color('#242228');
 
 function getVelvetColor(seat: SeatWithStatus, hovered: boolean, focused: boolean): THREE.Color {
   if (seat.status === 'disabled') return VELVET_COLORS.disabled;
-  if (seat.status === 'sold') return focused ? new THREE.Color('#282c36') : VELVET_COLORS.sold;
+  if (seat.status === 'sold') return focused ? new THREE.Color('#8a2b34') : VELVET_COLORS.sold;
   if (seat.status === 'held') return VELVET_COLORS.held;
   if (seat.status === 'mine') return hovered || focused ? VELVET_COLORS.mineHover : VELVET_COLORS.mine;
   if (seat.seatType === 'accessible') {
@@ -106,7 +106,7 @@ function getVelvetColor(seat: SeatWithStatus, hovered: boolean, focused: boolean
 
 function getLeatherColor(seat: SeatWithStatus, hovered: boolean, focused: boolean): THREE.Color {
   if (seat.status === 'disabled') return LEATHER_COLORS.disabled;
-  if (seat.status === 'sold') return focused ? new THREE.Color('#2d2429') : LEATHER_COLORS.sold;
+  if (seat.status === 'sold') return focused ? new THREE.Color('#872831') : LEATHER_COLORS.sold;
   if (seat.status === 'held') return LEATHER_COLORS.held;
   if (seat.status === 'mine') return hovered || focused ? LEATHER_COLORS.mineHover : LEATHER_COLORS.mine;
   return hovered || focused ? LEATHER_COLORS.vipHover : LEATHER_COLORS.vip;
