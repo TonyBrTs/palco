@@ -1,0 +1,22 @@
+{
+  "name": "palco",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c yellow,cyan \"npm run dev --workspace=@palco/server\" \"npm run dev --workspace=@palco/web\"",
+    "build": "npm run build --workspace=@palco/shared && npm run build --workspace=@palco/server && npm run build --workspace=@palco/web",
+    "typecheck": "npm run typecheck --workspace=@palco/shared && npm run typecheck --workspace=@palco/server && npm run typecheck --workspace=@palco/web",
+    "test": "npm test --workspace=@palco/shared && npm test --workspace=@palco/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}
