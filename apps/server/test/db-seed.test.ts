@@ -4,28 +4,40 @@ import { initializeSchema } from '../src/db/schema.js';
 import { seedIfEmpty } from '../src/db/seed.js';
 
 describe('database schema and idempotent seed', () => {
-  it('seeds 2 distinct halls, 5 movies, future CRC showtimes, and sample occupied seats idempotently', () => {
+  it('seeds 3 distinct halls, 5 movies, future CRC showtimes, and sample occupied seats idempotently', () => {
     const db = openDatabase(':memory:');
     initializeSchema(db);
 
     const fixedNow = Date.parse('2026-12-20T18:00:00.000Z');
     const first = seedIfEmpty(db, fixedNow);
     expect(first.seeded).toBe(true);
-    expect(first.hallsCount).toBe(2);
+    expect(first.hallsCount).toBe(3);
     expect(first.moviesCount).toBe(5);
-    expect(first.showtimesCount).toBeGreaterThanOrEqual(20);
+    expect(first.showtimesCount).toBeGreaterThanOrEqual(40);
 
     const second = seedIfEmpty(db, fixedNow);
     expect(second.seeded).toBe(false);
 
     const halls = db
-      .prepare('SELECT code, layout_json, rows_count, cols_count FROM halls ORDER BY code')
+      .prepare('SELECT id, code, layout_json, rows_count, cols_count FROM halls ORDER BY code')
       .all() as Array<Record<string, unknown>>;
-    expect(halls).toHaveLength(2);
+    expect(halls).toHaveLength(3);
     const layout1 = JSON.parse(String(halls[0].layout_json));
     const layout2 = JSON.parse(String(halls[1].layout_json));
+    const layout3 = JSON.parse(String(halls[2].layout_json));
     expect(layout1.curveAngleDeg).toBe(0);
     expect(layout2.curveAngleDeg).toBeGreaterThan(0);
+    expect(halls[2].rows_count).toBe(13);
+    expect(halls[2].cols_count).toBe(21);
+    expect(layout3.crossAisleAfterRows).toEqual([1]);
+    expect(layout3.companionSeatCodes).toEqual(['C-18']);
+
+    const sala3SeatCount = (
+      db.prepare('SELECT COUNT(*) AS cnt FROM seats WHERE hall_id = ?').get(Number(halls[2].id)) as {
+        cnt: number;
+      }
+    ).cnt;
+    expect(sala3SeatCount).toBe(245);
 
     const currencies = db.prepare('SELECT DISTINCT currency FROM showtimes').all() as Array<{
       currency: string;

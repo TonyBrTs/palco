@@ -122,9 +122,39 @@ export function Header({
             aria-controls="mobile-nav-panel"
             aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú de navegación'}
             onClick={onToggleMobileMenu}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] text-[14px] font-medium cursor-pointer"
+            className="inline-flex items-center justify-center h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] hover:border-[var(--vermilion)] transition-colors cursor-pointer"
           >
-            {mobileMenuOpen ? 'Cerrar' : 'Menú'}
+            {mobileMenuOpen ? (
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4.5 4.5L15.5 15.5M15.5 4.5L4.5 15.5"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="square"
+                />
+              </svg>
+            ) : (
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 5.5H17M3 10H17M3 14.5H17"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="square"
+                />
+              </svg>
+            )}
           </button>
         </div>
       </div>

@@ -18,6 +18,9 @@ export interface HallLayoutConfig {
   aisleAfterCols: number[];
   aisleWidth: number;
   curveAngleDeg: number;
+  crossAisleAfterRows?: number[];
+  crossAisleDepth?: number;
+  companionSeatCodes?: string[];
 }
 
 export interface SeatPlacement {

@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n api,web -c yellow,cyan \"npm run dev --workspace=@palco/server\" \"npm run dev --workspace=@palco/web\"",
+    "start": "node apps/server/dist/index.js",
     "build": "npm run build --workspace=@palco/shared && npm run build --workspace=@palco/server && npm run build --workspace=@palco/web",
     "typecheck": "npm run typecheck --workspace=@palco/shared && npm run typecheck --workspace=@palco/server && npm run typecheck --workspace=@palco/web",
     "test": "npm test --workspace=@palco/shared && npm test --workspace=@palco/server"

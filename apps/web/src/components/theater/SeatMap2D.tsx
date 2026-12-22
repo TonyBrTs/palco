@@ -1,9 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { formatCRC, type HallLayoutConfig, type SeatWithStatus } from '@palco/shared';
 
 interface SeatMap2DProps {
   layout: HallLayoutConfig;
   seats: SeatWithStatus[];
+  colsCount?: number;
   pendingSeatId: number | null;
   onSeatClick: (seat: SeatWithStatus) => void;
 }
@@ -19,10 +20,12 @@ const STATUS_LABELS: Record<SeatWithStatus['status'], string> = {
 const TYPE_LABELS: Record<SeatWithStatus['seatType'], string> = {
   standard: 'Estándar',
   vip: 'VIP',
-  accessible: 'Accesible',
+  accessible: 'Silla de Ruedas',
 };
 
-function getSeatClasses(seat: SeatWithStatus): string {
+const ZOOM_STEPS = [0.75, 0.9, 1.0, 1.15, 1.3];
+
+function getSeatClasses(seat: SeatWithStatus, isCompanion: boolean): string {
   if (seat.status === 'mine') {
     return 'bg-[#1F8F5C] text-[#FAF8F4] border-[#5CE6A5] font-bold cursor-pointer';
   }
@@ -36,29 +39,78 @@ function getSeatClasses(seat: SeatWithStatus): string {
     return 'bg-[#9C7A44] text-[#11110F] border-[#D8B67A] hover:bg-[#B48E51] font-semibold cursor-pointer';
   }
   if (seat.seatType === 'accessible') {
-    return 'bg-[#1E6F7A] text-[#F2F6F7] border-[#52C7D6] hover:bg-[#278592] cursor-pointer';
+    return 'bg-[#1D7FC2] text-[#F2F8FF] border-[#66B8F2] hover:bg-[#2590DA] cursor-pointer';
   }
-  return 'bg-[#2B5685] text-[#F2F6FA] border-[#64A3E8] hover:bg-[#386BA3] hover:border-[var(--paper)] cursor-pointer';
+  if (isCompanion) {
+    return 'bg-[#2890DB] text-[#F2F8FF] border-[#78C4FA] hover:bg-[#359EEA] cursor-pointer';
+  }
+  return 'bg-[#6E6D68] text-[#FAF8F4] border-[#989690] hover:bg-[#82817B] hover:border-[var(--paper)] cursor-pointer';
 }
 
-export function SeatMap2D({ layout, seats, pendingSeatId, onSeatClick }: SeatMap2DProps) {
+export function SeatMap2D({
+  layout,
+  seats,
+  colsCount,
+  pendingSeatId,
+  onSeatClick,
+}: SeatMap2DProps) {
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const [zoomIdx, setZoomIdx] = useState(2); // 1.0 default
+  const zoom = ZOOM_STEPS[zoomIdx] ?? 1;
 
-  const { rows, maxX, maxY } = useMemo(() => {
-    const grouped = new Map<string, SeatWithStatus[]>();
+  const companionSet = useMemo(
+    () => new Set(layout.companionSeatCodes ?? []),
+    [layout.companionSeatCodes]
+  );
+
+  const crossAisleSet = useMemo(
+    () => new Set(layout.crossAisleAfterRows ?? []),
+    [layout.crossAisleAfterRows]
+  );
+
+  const { rows, totalCols, maxX, maxY, hasVip, hasCompanion, hasAccessible } = useMemo(() => {
+    const grouped = new Map<number, { label: string; byX: Map<number, SeatWithStatus> }>();
     let mx = 0;
     let my = 0;
+    let vip = false;
+    let comp = false;
+    let acc = false;
+
     for (const seat of seats) {
       if (seat.gridX > mx) mx = seat.gridX;
       if (seat.gridY > my) my = seat.gridY;
-      const list = grouped.get(seat.rowLabel) ?? [];
-      list.push(seat);
-      grouped.set(seat.rowLabel, list);
-    }
-    return { rows: Array.from(grouped.entries()), maxX: mx, maxY: my };
-  }, [seats]);
+      if (seat.seatType === 'vip') vip = true;
+      if (seat.seatType === 'accessible') acc = true;
+      if (companionSet.has(seat.code)) comp = true;
 
-  // Walk past disabled/occupied seats along the pressed arrow direction so keyboard users never get trapped
+      let entry = grouped.get(seat.gridY);
+      if (!entry) {
+        entry = { label: seat.rowLabel, byX: new Map<number, SeatWithStatus>() };
+        grouped.set(seat.gridY, entry);
+      }
+      entry.byX.set(seat.gridX, seat);
+    }
+
+    const sortedRows = Array.from(grouped.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([rowIndex, val]) => ({ rowIndex, label: val.label, byX: val.byX }));
+
+    const resolvedCols = Math.max(colsCount ?? 0, mx + 1);
+    return {
+      rows: sortedRows,
+      totalCols: resolvedCols,
+      maxX: resolvedCols - 1,
+      maxY: my,
+      hasVip: vip,
+      hasCompanion: comp,
+      hasAccessible: acc,
+    };
+  }, [seats, colsCount, companionSet]);
+
+  const isWideHall = totalCols > 14;
+  const colIndices = useMemo(() => Array.from({ length: totalCols }, (_, i) => i), [totalCols]);
+
+  // Walk past empty slots and disabled/occupied seats along the pressed arrow direction
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, seat: SeatWithStatus) => {
     let dx = 0;
     let dy = 0;
@@ -83,116 +135,202 @@ export function SeatMap2D({ layout, seats, pendingSeatId, onSeatClick }: SeatMap
     }
   };
 
+  const slotSizeClass = isWideHall
+    ? 'h-8 w-7 sm:h-8 sm:w-8 text-[10px]'
+    : 'h-9 w-8 sm:h-10 sm:w-9 text-[11px]';
+
   return (
-    <div className="w-full overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)] p-5 sm:p-7">
-      {/* Editorial cinema screen bar */}
-      <div className="mx-auto mb-8 max-w-xl text-center">
-        <div className="h-[3px] w-full bg-[var(--paper)]/85" />
-        <div className="mx-auto mt-1 h-px w-3/4 bg-[var(--vermilion)]/75" />
-        <p className="mt-2.5 font-mono-tabular text-[11px] uppercase tracking-[0.22em] text-[var(--on-dark-muted)]">
-          Pantalla · Proyección
-        </p>
-      </div>
-
-      <div
-        className="inline-flex min-w-full flex-col items-center gap-2"
-        role="grid"
-        aria-label="Mapa de campos de la sala"
-      >
-        {rows.map(([rowLabel, rowSeats]) => (
-          <div key={rowLabel} role="row" className="flex items-center gap-1.5 sm:gap-2">
-            <span
-              role="rowheader"
-              className="w-6 text-center font-mono-tabular text-[12px] font-semibold text-[var(--muted-paper)]"
-            >
-              {rowLabel}
-            </span>
-
-            {rowSeats.map((seat) => {
-              const hasAisleAfter = layout.aisleAfterCols.includes(seat.colNumber);
-              const disabled =
-                seat.status === 'sold' ||
-                seat.status === 'held' ||
-                seat.status === 'disabled' ||
-                pendingSeatId === seat.id;
-
-              return (
-                <div
-                  key={seat.id}
-                  role="gridcell"
-                  className={hasAisleAfter ? 'mr-4 sm:mr-6' : ''}
-                >
-                  <button
-                    ref={(el) => {
-                      const key = `${seat.gridY}:${seat.gridX}`;
-                      if (el) buttonRefs.current.set(key, el);
-                      else buttonRefs.current.delete(key);
-                    }}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => onSeatClick(seat)}
-                    onKeyDown={(e) => handleKeyDown(e, seat)}
-                    title={`${seat.code} · ${TYPE_LABELS[seat.seatType]} · ${formatCRC(seat.priceCrc)} (${STATUS_LABELS[seat.status]})`}
-                    aria-label={`Campo ${seat.code}, ${TYPE_LABELS[seat.seatType]}, ${formatCRC(seat.priceCrc)}, ${STATUS_LABELS[seat.status]}`}
-                    aria-pressed={seat.status === 'mine'}
-                    className={`h-9 w-8 sm:h-10 sm:w-9 rounded-[var(--radius-sm)] border text-[11px] font-mono-tabular flex flex-col items-center justify-center transition-colors ${getSeatClasses(seat)}`}
-                  >
-                    <span>{seat.status === 'sold' ? '×' : seat.colNumber}</span>
-                    {seat.status === 'held' ? (
-                      <span className="text-[8px] leading-none opacity-95">HOLD</span>
-                    ) : seat.status === 'sold' ? (
-                      <span className="text-[8px] leading-none opacity-75">{seat.colNumber}</span>
-                    ) : seat.seatType === 'vip' ? (
-                      <span className="text-[8px] leading-none opacity-90">VIP</span>
-                    ) : seat.seatType === 'accessible' ? (
-                      <span className="text-[8px] leading-none opacity-95">ACC</span>
-                    ) : null}
-                  </button>
-                </div>
-              );
-            })}
-
-            <span
-              aria-hidden="true"
-              className="w-6 text-center font-mono-tabular text-[12px] font-semibold text-[var(--muted-paper)]"
-            >
-              {rowLabel}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      {/* Synchronized inline legend */}
-      <div className="mt-7 pt-5 border-t border-[var(--on-dark-border)] flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12px] text-[var(--on-dark-secondary)]">
+    <div className="w-full rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)] p-4 sm:p-6 space-y-5">
+      {/* Synchronized top legend */}
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-4 border-b border-[var(--on-dark-border)] text-[12px] text-[var(--on-dark-secondary)]">
         <span className="inline-flex items-center gap-2">
-          <span className="h-3 w-3 rounded-[2px] bg-[#2B5685] border border-[#64A3E8]" aria-hidden="true" />
+          <span className="h-3.5 w-3.5 rounded-[2px] bg-[#6E6D68] border border-[#989690]" aria-hidden="true" />
           Disponible
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="h-3 w-3 rounded-[2px] bg-[#9C7A44] border border-[#D8B67A]" aria-hidden="true" />
-          VIP
+          <span className="h-3.5 w-3.5 rounded-[2px] bg-[#1F8F5C] border border-[#5CE6A5]" aria-hidden="true" />
+          Seleccionado
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="h-3 w-3 rounded-[2px] bg-[#1E6F7A] border border-[#52C7D6]" aria-hidden="true" />
-          Accesible
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="h-3 w-3 rounded-[2px] bg-[#1F8F5C] border border-[#5CE6A5]" aria-hidden="true" />
-          Tu selección
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="h-3 w-3 rounded-[2px] bg-[#3A3832] border border-dashed border-[#77766F]" aria-hidden="true" />
-          Apartado
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="h-3 w-3 rounded-[2px] bg-[#7A1F27] border border-[#B53B46]" aria-hidden="true" />
+          <span className="h-3.5 w-3.5 rounded-[2px] bg-[#7A1F27] border border-[#B53B46]" aria-hidden="true" />
           Ocupado
+        </span>
+        {hasVip && (
+          <span className="inline-flex items-center gap-2">
+            <span className="h-3.5 w-3.5 rounded-[2px] bg-[#9C7A44] border border-[#D8B67A]" aria-hidden="true" />
+            VIP
+          </span>
+        )}
+        {hasAccessible && (
+          <span className="inline-flex items-center gap-2">
+            <span className="h-3.5 w-3.5 rounded-[2px] bg-[#1D7FC2] border border-[#66B8F2]" aria-hidden="true" />
+            Silla de Ruedas
+          </span>
+        )}
+        {hasCompanion && (
+          <span className="inline-flex items-center gap-2">
+            <span className="h-3.5 w-3.5 rounded-[2px] bg-[#2890DB] border border-[#78C4FA]" aria-hidden="true" />
+            Acompañante
+          </span>
+        )}
+        <span className="inline-flex items-center gap-2">
+          <span className="h-3.5 w-3.5 rounded-[2px] bg-[#3A3832] border border-dashed border-[#77766F]" aria-hidden="true" />
+          Apartado
         </span>
       </div>
 
-      <p className="mt-3 text-center font-mono-tabular text-[11px] text-[var(--on-dark-muted)]">
-        Usa las flechas del teclado y Enter o Espacio para seleccionar campos sin ratón.
-      </p>
+      {/* Scrollable zoomable seating grid */}
+      <div className="w-full overflow-x-auto pb-2">
+        <div
+          style={{
+            transform: `scale(${zoom})`,
+            transformOrigin: 'top center',
+            width: zoom < 1 ? `${100 / zoom}%` : 'max-content',
+            minWidth: '100%',
+          }}
+          className="transition-transform duration-150"
+        >
+          {/* Curved architectural screen bar */}
+          <div className="mx-auto mb-7 max-w-2xl text-center px-6">
+            <p className="mb-2 font-mono-tabular text-[11px] uppercase tracking-[0.22em] text-[var(--on-dark-muted)]">
+              Pantalla
+            </p>
+            <div className="h-[4px] w-full rounded-t-[100%] bg-[var(--paper)]/90" />
+            <div className="mx-auto mt-1 h-px w-4/5 bg-[var(--vermilion)]/70" />
+          </div>
+
+          <div
+            className="inline-flex min-w-full flex-col items-center gap-1.5"
+            role="grid"
+            aria-label="Mapa de campos de la sala"
+          >
+            {rows.map(({ rowIndex, label, byX }) => {
+              const hasCrossAfter = crossAisleSet.has(rowIndex);
+              return (
+                <div
+                  key={label}
+                  role="row"
+                  className={`flex items-center gap-1 sm:gap-1.5 ${hasCrossAfter ? 'mb-5' : ''}`}
+                >
+                  <span
+                    role="rowheader"
+                    className="w-5 sm:w-6 text-center font-mono-tabular text-[11px] sm:text-[12px] font-semibold text-[var(--muted-paper)] shrink-0"
+                  >
+                    {label}
+                  </span>
+
+                  {colIndices.map((gridX) => {
+                    const seat = byX.get(gridX);
+                    const hasAisleAfter = layout.aisleAfterCols.includes(gridX + 1);
+                    const aisleClass = hasAisleAfter ? 'mr-4 sm:mr-6' : '';
+
+                    if (!seat) {
+                      return (
+                        <div
+                          key={`gap-${rowIndex}-${gridX}`}
+                          aria-hidden="true"
+                          className={`${slotSizeClass} ${aisleClass} shrink-0`}
+                        />
+                      );
+                    }
+
+                    const isCompanion = companionSet.has(seat.code);
+                    const typeLabel = isCompanion ? 'Acompañante' : TYPE_LABELS[seat.seatType];
+                    const disabled =
+                      seat.status === 'sold' ||
+                      seat.status === 'held' ||
+                      seat.status === 'disabled' ||
+                      pendingSeatId === seat.id;
+
+                    return (
+                      <div key={seat.id} role="gridcell" className={`${aisleClass} shrink-0`}>
+                        <button
+                          ref={(el) => {
+                            const key = `${seat.gridY}:${seat.gridX}`;
+                            if (el) buttonRefs.current.set(key, el);
+                            else buttonRefs.current.delete(key);
+                          }}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => onSeatClick(seat)}
+                          onKeyDown={(e) => handleKeyDown(e, seat)}
+                          title={`${seat.code} · ${typeLabel} · ${formatCRC(seat.priceCrc)} (${STATUS_LABELS[seat.status]})`}
+                          aria-label={`Campo ${seat.code}, ${typeLabel}, ${formatCRC(seat.priceCrc)}, ${STATUS_LABELS[seat.status]}`}
+                          aria-pressed={seat.status === 'mine'}
+                          className={`${slotSizeClass} rounded-[var(--radius-sm)] border font-mono-tabular flex flex-col items-center justify-center transition-colors ${getSeatClasses(seat, isCompanion)}`}
+                        >
+                          {seat.seatType === 'accessible' && seat.status !== 'sold' ? (
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <circle cx="10" cy="4.5" r="1.8" />
+                              <path d="M10 8v5.5h5.5l2 4.5" />
+                              <path d="M8.5 11.5a4.5 4.5 0 1 0 4.5 6.5" />
+                            </svg>
+                          ) : (
+                            <span>{seat.status === 'sold' ? '×' : seat.colNumber}</span>
+                          )}
+                          {seat.status === 'held' ? (
+                            <span className="text-[7px] leading-none opacity-95">HOLD</span>
+                          ) : seat.seatType === 'vip' && seat.status !== 'sold' ? (
+                            <span className="text-[7px] leading-none opacity-90">VIP</span>
+                          ) : null}
+                        </button>
+                      </div>
+                    );
+                  })}
+
+                  <span
+                    aria-hidden="true"
+                    className="w-5 sm:w-6 text-center font-mono-tabular text-[11px] sm:text-[12px] font-semibold text-[var(--muted-paper)] shrink-0"
+                  >
+                    {label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Zoom controls (Alejar / Acercar) + keyboard tip */}
+      <div className="pt-4 border-t border-[var(--on-dark-border)] flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={zoomIdx <= 0}
+            onClick={() => setZoomIdx((idx) => Math.max(0, idx - 1))}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular text-[12px] uppercase tracking-[0.06em] hover:border-[var(--paper)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <span>−</span>
+            <span>Alejar</span>
+          </button>
+          <span className="font-mono-tabular text-[12px] text-[var(--on-dark-muted)] min-w-[44px] text-center">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            disabled={zoomIdx >= ZOOM_STEPS.length - 1}
+            onClick={() => setZoomIdx((idx) => Math.min(ZOOM_STEPS.length - 1, idx + 1))}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular text-[12px] uppercase tracking-[0.06em] hover:border-[var(--paper)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <span>+</span>
+            <span>Acercar</span>
+          </button>
+        </div>
+
+        <p className="font-mono-tabular text-[11px] text-[var(--on-dark-muted)] text-center sm:text-right">
+          Usa las flechas del teclado y Enter para seleccionar campos sin ratón.
+        </p>
+      </div>
     </div>
   );
 }

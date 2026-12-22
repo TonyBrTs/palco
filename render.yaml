@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: palco
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PALCO_QR_SECRET
+        generateValue: true
+      - key: PALCO_DB_PATH
+        value: /tmp/palco.sqlite
+      # Si luego agregas un Persistent Disk en Render (plan Starter+), cambia PALCO_DB_PATH a:
+      # /var/data/palco.sqlite y descomenta:
+      # disk:
+      #   name: palco-data
+      #   mountPath: /var/data
+      #   sizeGB: 1

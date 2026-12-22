@@ -77,6 +77,24 @@ export const api = {
     return requestJson(`/api/showtimes/${showtimeId}/holds`, {
       method: 'DELETE',
       headers: { 'X-Session-Id': getSessionId() },
+      keepalive: true,
+    });
+  },
+
+  releaseAllHoldsOnExit(showtimeId: number, sessionId: string): void {
+    const url = `/api/showtimes/${showtimeId}/holds/release`;
+    const payload = JSON.stringify({ sessionId });
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const blob = new Blob([payload], { type: 'application/json' });
+      const sent = navigator.sendBeacon(url, blob);
+      if (sent) return;
+    }
+    void fetch(`/api/showtimes/${showtimeId}/holds`, {
+      method: 'DELETE',
+      headers: { 'X-Session-Id': sessionId },
+      keepalive: true,
+    }).catch(() => {
+      // Best-effort release on unload/exit
     });
   },
 

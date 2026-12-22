@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
+import fastifyStatic from '@fastify/static';
 import {
   AcquireHoldSchema,
   CreateReservationSchema,
@@ -34,6 +37,7 @@ export interface BuildServerOptions {
   cleanupIntervalMs?: number;
   paymentProvider?: PaymentProvider;
   logger?: boolean;
+  staticDir?: string;
 }
 
 export interface BuiltServer {
@@ -87,14 +91,20 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   initializeSchema(db);
   seedIfEmpty(db);
 
-  const app = Fastify({ logger: options.logger ?? false });
+  const app = Fastify({
+    logger: options.logger ?? false,
+    trustProxy: process.env.NODE_ENV === 'production',
+  });
   const allowedOrigins = (process.env.PALCO_CORS_ORIGINS ?? 'http://127.0.0.1:5173,http://localhost:5173')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
+  if (process.env.RENDER_EXTERNAL_URL) {
+    allowedOrigins.push(process.env.RENDER_EXTERNAL_URL.trim());
+  }
   await app.register(cors, {
     origin: (origin, cb) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
         cb(null, true);
       } else {
         cb(null, false);
@@ -274,6 +284,47 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
     return result;
   });
 
+  // Beacon-friendly release endpoint (used on pagehide / tab close / SPA exit)
+  app.post<{
+    Params: { id: string };
+    Querystring: { sessionId?: string };
+  }>('/api/showtimes/:id/holds/release', async (request, reply) => {
+    const showtimeId = parsePositiveInt(request.params.id);
+    let rawSession = readHeader(request.headers['x-session-id']) ?? request.query.sessionId;
+    if (!rawSession && request.body && typeof request.body === 'object') {
+      const bodySession = (request.body as { sessionId?: unknown }).sessionId;
+      if (typeof bodySession === 'string') rawSession = bodySession;
+    } else if (!rawSession && typeof request.body === 'string') {
+      try {
+        const parsedBody = JSON.parse(request.body) as { sessionId?: unknown };
+        if (typeof parsedBody.sessionId === 'string') rawSession = parsedBody.sessionId;
+      } catch {
+        // Ignore malformed beacon text
+      }
+    }
+
+    const parsedSession = SessionIdSchema.safeParse(rawSession);
+    if (!showtimeId || !parsedSession.success) {
+      return reply.status(400).send({
+        error: { code: 'VALIDATION_ERROR', message: 'Parámetros de liberación inválidos.' },
+      });
+    }
+
+    const result = releaseSessionHolds(db, {
+      showtimeId,
+      sessionId: parsedSession.data,
+    });
+
+    if (result.releasedSeatIds.length > 0) {
+      hub.broadcastSeatsUpdated(
+        showtimeId,
+        result.releasedSeatIds.map((seatId) => ({ seatId, status: 'available' as const }))
+      );
+    }
+
+    return result;
+  });
+
   // Confirm reservation
   app.post('/api/reservations', async (request, reply) => {
     const parsed = CreateReservationSchema.safeParse(request.body);
@@ -340,6 +391,42 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
     }
     return verifyReservationQr(db, request.params.code, request.query.sig ?? '', qrSecret);
   });
+
+  // Optional all-in-one SPA static serving (production / Docker / Render)
+  if (options.staticDir && fs.existsSync(path.join(options.staticDir, 'index.html'))) {
+    await app.register(fastifyStatic, {
+      root: options.staticDir,
+      prefix: '/',
+      wildcard: false,
+      setHeaders: (reply, filePath) => {
+        const normalized = filePath.replace(/\\/g, '/');
+        if (normalized.includes('/assets/')) {
+          reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (normalized.includes('/images/')) {
+          reply.header('Cache-Control', 'public, max-age=604800');
+        } else if (normalized.endsWith('/index.html')) {
+          reply.header('Cache-Control', 'no-cache');
+        }
+      },
+    });
+
+    app.setNotFoundHandler((request, reply) => {
+      if (
+        request.method !== 'GET' ||
+        request.url === '/api' ||
+        request.url.startsWith('/api/') ||
+        request.url === '/ws' ||
+        request.url.startsWith('/ws?')
+      ) {
+        return reply.status(404).send({
+          error: { code: 'NOT_FOUND', message: 'Recurso no encontrado.' },
+        });
+      }
+      return reply
+        .header('Cache-Control', 'no-cache')
+        .sendFile('index.html');
+    });
+  }
 
   // Periodic sweeper for expired holds -> broadcasts live release
   const sweeper = setInterval(() => {

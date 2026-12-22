@@ -10,6 +10,25 @@ function computeLinearX(layout: HallLayoutConfig, colIndex: number): number {
   return offset;
 }
 
+export function computeRowZ(layout: HallLayoutConfig, rowIndex: number): number {
+  let z = rowIndex * layout.rowSpacing;
+  const crossRows = layout.crossAisleAfterRows;
+  if (crossRows && crossRows.length > 0) {
+    const gap = layout.crossAisleDepth ?? 1.2;
+    for (const afterRow of crossRows) {
+      if (rowIndex > afterRow) {
+        z += gap;
+      }
+    }
+  }
+  return z;
+}
+
+export function computeHallDepth(layout: HallLayoutConfig, rowsCount: number): number {
+  if (rowsCount <= 1) return 0;
+  return computeRowZ(layout, rowsCount - 1);
+}
+
 export function computeHallTotalWidth(layout: HallLayoutConfig, totalCols: number): number {
   if (totalCols <= 1) return 0;
   return computeLinearX(layout, totalCols - 1);
@@ -22,7 +41,7 @@ export function computeSeatTransform(
   const totalWidth = computeHallTotalWidth(layout, seat.totalCols);
   const rawX = computeLinearX(layout, seat.colIndex) - totalWidth / 2;
   const y = seat.rowIndex * layout.rowElevationStep;
-  const baseZ = seat.rowIndex * layout.rowSpacing;
+  const baseZ = computeRowZ(layout, seat.rowIndex);
 
   if (!layout.curveAngleDeg || layout.curveAngleDeg <= 0 || totalWidth <= 0) {
     return {

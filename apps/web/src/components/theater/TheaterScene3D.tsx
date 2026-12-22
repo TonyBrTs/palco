@@ -3,7 +3,9 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
 import {
+  computeHallDepth,
   computeHallTotalWidth,
+  computeRowZ,
   computeSeatTransform,
   type HallLayoutConfig,
   type SeatWithStatus,
@@ -52,6 +54,8 @@ const VELVET_COLORS = {
   standardHover: new THREE.Color('#8ab8e6'),
   accessible: new THREE.Color('#1e6f7a'),
   accessibleHover: new THREE.Color('#6ec9d6'),
+  companion: new THREE.Color('#2879bd'),
+  companionHover: new THREE.Color('#7cc4ff'),
   mine: new THREE.Color('#1f8f5c'),
   mineHover: new THREE.Color('#2fb577'),
   held: new THREE.Color('#565249'),
@@ -73,6 +77,7 @@ const CREST_INDICATOR_COLORS = {
   standard: new THREE.Color('#64a3e8'),
   vip: new THREE.Color('#e3c382'),
   accessible: new THREE.Color('#52c7d6'),
+  companion: new THREE.Color('#6ac2ff'),
   mine: new THREE.Color('#3be092'),
   held: new THREE.Color('#8c887d'),
   hover: new THREE.Color('#e9e5dc'),
@@ -82,7 +87,12 @@ const CREST_INDICATOR_COLORS = {
 
 const ARM_BASE_COLOR = new THREE.Color('#24231f');
 
-function getCrestIndicatorColor(seat: SeatWithStatus, hovered: boolean, focused: boolean): THREE.Color {
+function getCrestIndicatorColor(
+  seat: SeatWithStatus,
+  hovered: boolean,
+  focused: boolean,
+  isCompanion: boolean
+): THREE.Color {
   if (seat.status === 'disabled') return CREST_INDICATOR_COLORS.disabled;
   if (seat.status === 'sold') return focused ? new THREE.Color('#eb636e') : CREST_INDICATOR_COLORS.sold;
   if (seat.status === 'held') return CREST_INDICATOR_COLORS.held;
@@ -90,16 +100,25 @@ function getCrestIndicatorColor(seat: SeatWithStatus, hovered: boolean, focused:
   if (hovered || focused) return CREST_INDICATOR_COLORS.hover;
   if (seat.seatType === 'vip') return CREST_INDICATOR_COLORS.vip;
   if (seat.seatType === 'accessible') return CREST_INDICATOR_COLORS.accessible;
+  if (isCompanion) return CREST_INDICATOR_COLORS.companion;
   return CREST_INDICATOR_COLORS.standard;
 }
 
-function getVelvetColor(seat: SeatWithStatus, hovered: boolean, focused: boolean): THREE.Color {
+function getVelvetColor(
+  seat: SeatWithStatus,
+  hovered: boolean,
+  focused: boolean,
+  isCompanion: boolean
+): THREE.Color {
   if (seat.status === 'disabled') return VELVET_COLORS.disabled;
   if (seat.status === 'sold') return focused ? new THREE.Color('#992b35') : VELVET_COLORS.sold;
   if (seat.status === 'held') return VELVET_COLORS.held;
   if (seat.status === 'mine') return hovered || focused ? VELVET_COLORS.mineHover : VELVET_COLORS.mine;
   if (seat.seatType === 'accessible') {
     return hovered || focused ? VELVET_COLORS.accessibleHover : VELVET_COLORS.accessible;
+  }
+  if (isCompanion) {
+    return hovered || focused ? VELVET_COLORS.companionHover : VELVET_COLORS.companion;
   }
   return hovered || focused ? VELVET_COLORS.standardHover : VELVET_COLORS.standard;
 }
@@ -231,25 +250,27 @@ function RealisticHallInterior({
   layout,
   rowsCount,
   colsCount,
+  seats,
   carpetMat,
   feltMat,
 }: {
   layout: HallLayoutConfig;
   rowsCount: number;
   colsCount: number;
+  seats: SeatWithStatus[];
   carpetMat: THREE.MeshLambertMaterial;
   feltMat: THREE.MeshLambertMaterial;
 }) {
   const totalWidth = computeHallTotalWidth(layout, colsCount);
   const innerHalfW = totalWidth / 2 + 3.6;
   const hallWidth = innerHalfW * 2;
-  const depthZ = (rowsCount - 1) * layout.rowSpacing;
-  const backZ = depthZ + 6.8;
+  const depthZ = computeHallDepth(layout, rowsCount);
+  const backZ = depthZ + 7.0;
   const frontZ = layout.screenDistanceZ - 0.45;
   const hallDepth = backZ - frontZ;
   const centerZ = (frontZ + backZ) / 2;
   const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxStepY + 12.5;
+  const ceilingY = maxStepY + Math.max(12.5, depthZ * 0.72);
 
   const tierDepth = layout.curveAngleDeg > 0 ? layout.rowSpacing + 0.92 : layout.rowSpacing + 0.08;
   const tierOffsetZ = layout.curveAngleDeg > 0 ? -0.35 : 0;
@@ -279,22 +300,35 @@ function RealisticHallInterior({
     return strips;
   }, [layout, rowsCount, colsCount]);
 
+  // Compute row plaques using actual populated min/max gridX per row (handles sparse corridors like Sala 3)
   const rowPlaques = useMemo(() => {
+    const rowBounds = new Map<number, { minX: number; maxX: number }>();
+    for (const s of seats) {
+      const prev = rowBounds.get(s.gridY);
+      if (!prev) {
+        rowBounds.set(s.gridY, { minX: s.gridX, maxX: s.gridX });
+      } else {
+        if (s.gridX < prev.minX) prev.minX = s.gridX;
+        if (s.gridX > prev.maxX) prev.maxX = s.gridX;
+      }
+    }
+
     const items: Array<{ key: string; label: string; position: [number, number, number] }> = [];
     for (let rowIndex = 0; rowIndex < rowsCount; rowIndex++) {
       const y = rowIndex * layout.rowElevationStep;
       const label = String.fromCharCode(65 + rowIndex);
-      const leftEdge = computeSeatTransform(layout, { rowIndex, colIndex: 0, totalCols: colsCount });
+      const bounds = rowBounds.get(rowIndex) ?? { minX: 0, maxX: colsCount - 1 };
+      const leftEdge = computeSeatTransform(layout, { rowIndex, colIndex: bounds.minX, totalCols: colsCount });
       const rightEdge = computeSeatTransform(layout, {
         rowIndex,
-        colIndex: colsCount - 1,
+        colIndex: bounds.maxX,
         totalCols: colsCount,
       });
       items.push({ key: `${label}-L`, label, position: [leftEdge.x - 1.0, y + 0.14, leftEdge.z] });
       items.push({ key: `${label}-R`, label, position: [rightEdge.x + 1.0, y + 0.14, rightEdge.z] });
     }
     return items;
-  }, [layout, rowsCount, colsCount]);
+  }, [layout, rowsCount, colsCount, seats]);
 
   const ribMeshRef = useRef<THREE.InstancedMesh>(null);
   const sconceMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -384,7 +418,7 @@ function RealisticHallInterior({
     if (riserStripRef.current) {
       for (let r = 0; r < rowsCount; r++) {
         const y = r * layout.rowElevationStep;
-        const z = r * layout.rowSpacing;
+        const z = computeRowZ(layout, r);
         dummy.position.set(0, y + 0.095, z + tierOffsetZ - tierDepth / 2 + 0.02);
         dummy.rotation.set(0, 0, 0);
         dummy.updateMatrix();
@@ -426,20 +460,32 @@ function RealisticHallInterior({
         <boxGeometry args={[hallWidth, 0.35, hallDepth]} />
       </mesh>
 
-      {/* Stepped carpeted tiers */}
+      {/* Stepped carpeted tiers + cross-aisle walkways */}
       {Array.from({ length: rowsCount }).map((_, rowIndex) => {
         const y = rowIndex * layout.rowElevationStep;
-        const z = rowIndex * layout.rowSpacing;
+        const z = computeRowZ(layout, rowIndex);
         const stepHeight = y + 0.25;
+        const hasCrossAfter = layout.crossAisleAfterRows?.includes(rowIndex) ?? false;
+        const crossGap = layout.crossAisleDepth ?? 1.25;
         return (
-          <mesh
-            key={rowIndex}
-            position={[0, stepHeight / 2 - 0.15, z + tierOffsetZ]}
-            material={carpetMat}
-            raycast={NOOP_RAYCAST}
-          >
-            <boxGeometry args={[hallWidth - 0.3, stepHeight, tierDepth]} />
-          </mesh>
+          <group key={rowIndex}>
+            <mesh
+              position={[0, stepHeight / 2 - 0.15, z + tierOffsetZ]}
+              material={carpetMat}
+              raycast={NOOP_RAYCAST}
+            >
+              <boxGeometry args={[hallWidth - 0.3, stepHeight, tierDepth]} />
+            </mesh>
+            {hasCrossAfter && (
+              <mesh
+                position={[0, stepHeight / 2 - 0.15, z + tierDepth / 2 + crossGap / 2 + tierOffsetZ]}
+                material={carpetMat}
+                raycast={NOOP_RAYCAST}
+              >
+                <boxGeometry args={[hallWidth - 0.3, stepHeight, crossGap + 0.2]} />
+              </mesh>
+            )}
+          </group>
         );
       })}
 
@@ -702,85 +748,14 @@ function PhotorealisticSeats({
   const scratchColor = useRef(new THREE.Color());
   const scratchHeadColor = useRef(new THREE.Color());
 
+  const companionSet = useMemo(
+    () => new Set(layout.companionSeatCodes ?? []),
+    [layout.companionSeatCodes]
+  );
+
   // O(1) update of a single seat's dynamic upholstery + crest indicator
   const applySeatVisual = useRef(
-    (seat: SeatWithStatus, hoveredId: number | null, focusedId: number | null) => {
-      const meta = seatIndexMap.get(seat.id);
-      if (!meta) return;
-      const t = allTransforms[meta.allIdx];
-      const v = variationById.get(seat.id)!;
-      const dummy = scratchDummy.current;
-      const localOffset = scratchOffset.current;
-      const variedColor = scratchColor.current;
-      const headColor = scratchHeadColor.current;
-
-      const isVip = meta.isVip;
-      const isHovered = seat.id === hoveredId;
-      const isFocused = seat.id === focusedId;
-      const isMine = seat.status === 'mine';
-      const liftY = isMine ? 0.065 : isHovered ? 0.035 : 0;
-      const widthScale = isVip ? 1.15 : seat.seatType === 'accessible' ? 0.94 : 1.0;
-      const depthScale = isVip ? 1.1 : 1.0;
-      const backScale = isVip ? 1.12 : 1.0;
-
-      const baseColor = isVip
-        ? getLeatherColor(seat, isHovered, isFocused)
-        : getVelvetColor(seat, isHovered, isFocused);
-
-      const isSoldOrDisabled = seat.status === 'sold' || seat.status === 'disabled';
-      const jitterScale = isHovered || isFocused ? 0.35 : isSoldOrDisabled ? 0.4 : 1.0;
-      variedColor
-        .copy(baseColor)
-        .offsetHSL(v.hueJitter * jitterScale, v.satJitter * jitterScale, v.lightJitter * jitterScale);
-      headColor
-        .copy(variedColor)
-        .offsetHSL(0, isSoldOrDisabled ? 0 : 0.018, isSoldOrDisabled ? 0.005 : 0.045);
-
-      const yaw = t.rotationY + v.yawJitter;
-      const sx = t.x + v.offsetX;
-      const sz = t.z + v.offsetZ;
-
-      const cMesh = isVip ? lCushionRef.current : vCushionRef.current;
-      const bMesh = isVip ? lBackRef.current : vBackRef.current;
-      const hMesh = isVip ? lHeadRef.current : vHeadRef.current;
-
-      if (cMesh && bMesh && hMesh) {
-        dummy.position.set(sx, t.y + 0.34 + liftY, sz);
-        dummy.rotation.set(0.04 + v.cushionTiltJitter, yaw, 0);
-        dummy.scale.set(widthScale, 1, depthScale);
-        dummy.updateMatrix();
-        cMesh.setMatrixAt(meta.groupIdx, dummy.matrix);
-        cMesh.setColorAt(meta.groupIdx, variedColor);
-
-        localOffset.set(0, 0.32 * backScale, 0.25 * depthScale).applyAxisAngle(UP_AXIS, yaw);
-        dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
-        dummy.rotation.set(-0.2 + v.reclineJitter, yaw, 0);
-        dummy.scale.set(widthScale, backScale, 1);
-        dummy.updateMatrix();
-        bMesh.setMatrixAt(meta.groupIdx, dummy.matrix);
-        bMesh.setColorAt(meta.groupIdx, variedColor);
-
-        localOffset.set(0, 0.64 * backScale, 0.32 * depthScale).applyAxisAngle(UP_AXIS, yaw);
-        dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
-        dummy.rotation.set(-0.12 + v.reclineJitter * 0.7, yaw, 0);
-        dummy.scale.set(isVip ? 1.16 : 1.0, isVip ? 1.14 : 0.94, 1);
-        dummy.updateMatrix();
-        hMesh.setMatrixAt(meta.groupIdx, dummy.matrix);
-        hMesh.setColorAt(meta.groupIdx, headColor);
-      }
-
-      if (crestRef.current) {
-        localOffset
-          .set(0, 0.64 * backScale + (isVip ? 0.125 : 0.105), 0.32 * depthScale + 0.015)
-          .applyAxisAngle(UP_AXIS, yaw);
-        dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
-        dummy.rotation.set(-0.12 + v.reclineJitter * 0.7, yaw, 0);
-        dummy.scale.set(isVip ? 1.14 : 1.0, 1, 1);
-        dummy.updateMatrix();
-        crestRef.current.setMatrixAt(meta.allIdx, dummy.matrix);
-        crestRef.current.setColorAt(meta.allIdx, getCrestIndicatorColor(seat, isHovered, isFocused));
-      }
-    }
+    (_seat: SeatWithStatus, _hoveredId: number | null, _focusedId: number | null) => {}
   );
 
   // Keep closure fresh when layout/seats change
@@ -795,6 +770,7 @@ function PhotorealisticSeats({
     const headColor = scratchHeadColor.current;
 
     const isVip = meta.isVip;
+    const isCompanion = companionSet.has(seat.code);
     const isHovered = seat.id === hoveredId;
     const isFocused = seat.id === focusedId;
     const isMine = seat.status === 'mine';
@@ -805,7 +781,7 @@ function PhotorealisticSeats({
 
     const baseColor = isVip
       ? getLeatherColor(seat, isHovered, isFocused)
-      : getVelvetColor(seat, isHovered, isFocused);
+      : getVelvetColor(seat, isHovered, isFocused, isCompanion);
 
     const isSoldOrDisabled = seat.status === 'sold' || seat.status === 'disabled';
     const jitterScale = isHovered || isFocused ? 0.35 : isSoldOrDisabled ? 0.4 : 1.0;
@@ -858,7 +834,7 @@ function PhotorealisticSeats({
       dummy.scale.set(isVip ? 1.14 : 1.0, 1, 1);
       dummy.updateMatrix();
       crestRef.current.setMatrixAt(meta.allIdx, dummy.matrix);
-      crestRef.current.setColorAt(meta.allIdx, getCrestIndicatorColor(seat, isHovered, isFocused));
+      crestRef.current.setColorAt(meta.allIdx, getCrestIndicatorColor(seat, isHovered, isFocused, isCompanion));
     }
   };
 
@@ -1106,10 +1082,10 @@ function BoundedCinemaCamera({
 
   const totalWidth = computeHallTotalWidth(layout, colsCount);
   const innerHalfW = totalWidth / 2 + 3.6;
-  const depthZ = (rowsCount - 1) * layout.rowSpacing;
-  const backZ = depthZ + 6.8;
+  const depthZ = computeHallDepth(layout, rowsCount);
+  const backZ = depthZ + 7.0;
   const maxY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxY + 12.5;
+  const ceilingY = maxY + Math.max(12.5, depthZ * 0.72);
   const screenCenterY = 1.1 + layout.screenHeight / 2;
 
   const flightStartPos = useRef(new THREE.Vector3(0, maxY + 3.4, backZ - 0.8));
@@ -1146,15 +1122,15 @@ function BoundedCinemaCamera({
       nextPos.set(t.x, t.y + 1.24, t.z - 0.06);
       nextTarget.set(0, screenCenterY, layout.screenDistanceZ);
     } else if (viewAngle === 'elevated') {
-      // High bird's-eye overhead perspective well below ceiling soffits
-      nextPos.set(0, ceilingY - 1.2, depthZ + 2.2);
-      nextTarget.set(0, maxY * 0.32, depthZ * 0.42);
+      // High bird's-eye overhead perspective scaled to frame both standard and XL halls cleanly
+      nextPos.set(0, ceilingY - 1.2, depthZ + Math.max(2.2, depthZ * 0.24));
+      nextTarget.set(0, maxY * 0.34, depthZ * 0.44);
     } else if (viewAngle === 'front') {
-      nextPos.set(0, 4.2, layout.screenDistanceZ + 1.4);
-      nextTarget.set(0, maxY * 0.48 + 0.5, depthZ * 0.54);
+      nextPos.set(0, Math.max(4.2, maxY * 1.15), layout.screenDistanceZ + 1.4);
+      nextTarget.set(0, maxY * 0.48 + 0.5, depthZ * 0.52);
     } else {
-      nextPos.set(0, maxY + 7.2, backZ - 0.65);
-      nextTarget.set(0, maxY * 0.34 + 0.35, depthZ * 0.32);
+      nextPos.set(0, maxY + Math.max(7.2, depthZ * 0.46), backZ - 0.65);
+      nextTarget.set(0, maxY * 0.34 + 0.35, depthZ * 0.34);
     }
 
     if (!initialized.current) {
@@ -1333,9 +1309,9 @@ function CinemaWorld({
     };
   }, [carpetMat, feltMat, carpetPbr]);
 
-  const depthZ = (rowsCount - 1) * layout.rowSpacing;
+  const depthZ = computeHallDepth(layout, rowsCount);
   const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxStepY + 12.5;
+  const ceilingY = maxStepY + Math.max(12.5, depthZ * 0.72);
   const screenCenterY = 1.1 + layout.screenHeight / 2;
 
   return (
@@ -1390,6 +1366,7 @@ function CinemaWorld({
         layout={layout}
         rowsCount={rowsCount}
         colsCount={colsCount}
+        seats={seats}
         carpetMat={carpetMat}
         feltMat={feltMat}
       />

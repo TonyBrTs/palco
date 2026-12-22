@@ -182,9 +182,8 @@ export function CatalogPage() {
         next.add(movie.slug);
         return next;
       });
-      window.scrollTo({ top: 0, behavior: getScrollBehavior() });
     },
-    [getScrollBehavior]
+    []
   );
 
   const handleJumpToMovieSchedule = useCallback(
