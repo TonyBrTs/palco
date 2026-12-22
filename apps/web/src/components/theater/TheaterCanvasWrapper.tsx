@@ -1,5 +1,5 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
-import type { HallLayoutConfig, SeatWithStatus } from '@palco/shared';
+import type { HallLayoutConfig, SeatWithStatus, ShowtimeFormat } from '@palco/shared';
 import { TheaterScene3D, type CinemaViewAngle } from './TheaterScene3D.js';
 
 let cachedWebGlSupport: boolean | null = null;
@@ -62,6 +62,8 @@ interface TheaterCanvasWrapperProps {
   colsCount: number;
   hallName: string;
   movieTitle: string;
+  posterKey?: string;
+  showtimeFormat?: ShowtimeFormat;
   seats: SeatWithStatus[];
   viewAngle: CinemaViewAngle;
   focusedSeatId: number | null;
@@ -76,8 +78,8 @@ export function TheaterCanvasWrapper(props: TheaterCanvasWrapperProps) {
 
   if (!webglAvailable || contextLost) {
     return (
-      <div className="space-y-3 p-3">
-        <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+      <div className="space-y-3 p-4 bg-[var(--carbon)]">
+        <div className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] border-l-[3px] border-l-[var(--vermilion)] bg-[var(--elevated)] px-4 py-3 text-xs text-[var(--on-dark-secondary)]">
           {contextLost
             ? 'El contexto gráfico 3D se interrumpió. Mostrando el mapa 2D sincronizado en tiempo real.'
             : 'Tu navegador no tiene WebGL activo para la vista 3D. Mostrando el mapa 2D sincronizado en tiempo real.'}
@@ -90,8 +92,8 @@ export function TheaterCanvasWrapper(props: TheaterCanvasWrapperProps) {
   return (
     <CanvasErrorBoundary
       fallback={
-        <div className="space-y-3 p-3">
-          <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+        <div className="space-y-3 p-4 bg-[var(--carbon)]">
+          <div className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] border-l-[3px] border-l-[var(--vermilion)] bg-[var(--elevated)] px-4 py-3 text-xs text-[var(--on-dark-secondary)]">
             No pudimos iniciar el visor 3D en este dispositivo. Puedes escoger tus campos en el mapa 2D.
           </div>
           {props.fallback2D}
@@ -104,6 +106,8 @@ export function TheaterCanvasWrapper(props: TheaterCanvasWrapperProps) {
         colsCount={props.colsCount}
         hallName={props.hallName}
         movieTitle={props.movieTitle}
+        posterKey={props.posterKey}
+        showtimeFormat={props.showtimeFormat}
         seats={props.seats}
         viewAngle={props.viewAngle}
         focusedSeatId={props.focusedSeatId}

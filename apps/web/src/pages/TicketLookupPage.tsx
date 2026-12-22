@@ -91,7 +91,7 @@ export function TicketLookupPage() {
             {error && (
               <div
                 role="alert"
-                className="rounded-lg border border-[#6b3135] bg-[var(--status-error-bg)] px-3.5 py-3 text-sm text-[#f5c2c4]"
+                className="rounded-[2px] border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3.5 py-3 text-sm text-[var(--status-error)]"
               >
                 {error}
               </div>

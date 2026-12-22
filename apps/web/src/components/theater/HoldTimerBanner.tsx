@@ -46,14 +46,18 @@ export function HoldTimerBanner({ expiresAt, clockOffsetMs, onExpired }: HoldTim
     <div
       role="status"
       aria-live="polite"
-      className={`flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm ${
+      className={`flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-l-[3px] px-3.5 py-2.5 text-[13px] ${
         isUrgent
-          ? 'border-[#6b3135] bg-[var(--status-error-bg)] text-[#f5c2c4]'
-          : 'border-[#5a4526] bg-[#211b12] text-[var(--text-primary)]'
+          ? 'border-[var(--vermilion)] bg-[var(--vermilion)]/18 text-[var(--paper)]'
+          : 'border-[var(--on-dark-border-strong)] border-l-[var(--vermilion)] bg-[var(--elevated)] text-[var(--paper)]'
       }`}
     >
-      <span>Tiempo para completar tu compra</span>
-      <span className="font-mono-tabular text-base font-semibold text-[var(--accent-gold)]">
+      <span className="text-[var(--on-dark-secondary)]">Tiempo de apartado</span>
+      <span
+        className={`font-mono-tabular text-[15px] font-semibold tracking-[0.04em] ${
+          isUrgent ? 'text-[#FF8A75]' : 'text-[var(--paper)]'
+        }`}
+      >
         {formatted}
       </span>
     </div>

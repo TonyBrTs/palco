@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'dark' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -13,19 +13,21 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--accent-gold)] text-[var(--accent-gold-ink)] font-semibold border border-transparent hover:bg-[var(--accent-gold-hover)]',
+    'bg-[var(--vermilion)] text-[#FAF8F4] font-bold border border-[var(--vermilion)] hover:bg-[var(--vermilion-hover)] hover:border-[var(--vermilion-hover)]',
   secondary:
-    'bg-[var(--surface-2)] text-[var(--text-primary)] font-medium border border-[var(--border-strong)] hover:border-[var(--accent-gold-border)] hover:bg-[var(--surface-3)]',
+    'bg-transparent text-[var(--text-primary)] font-medium border border-[var(--border-strong)] hover:bg-[var(--surface-2)] hover:border-[var(--text-primary)]',
+  dark:
+    'bg-[var(--carbon)] text-[var(--paper)] font-bold border border-[var(--carbon)] hover:bg-[#23231f] hover:border-[#23231f]',
   ghost:
-    'bg-transparent text-[var(--text-secondary)] font-medium border border-transparent hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]',
+    'bg-transparent text-[var(--text-primary)] font-medium border border-transparent hover:bg-[var(--surface-2)]',
   danger:
-    'bg-[var(--status-error-bg)] text-[#f6c4c7] font-medium border border-[var(--status-error-border)] hover:bg-[#3a1a1e]',
+    'bg-[var(--status-error-bg)] text-[var(--status-error)] font-bold border border-[var(--status-error-border)] hover:opacity-90',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-[40px] px-3.5 text-sm rounded-[var(--radius-sm)]',
-  md: 'min-h-[44px] px-4.5 text-[15px] rounded-[var(--radius-md)]',
-  lg: 'min-h-[48px] px-6 text-base rounded-[var(--radius-md)]',
+  sm: 'min-h-[44px] px-3.5 text-[14px] rounded-[var(--radius-sm)]',
+  md: 'min-h-[44px] px-5 text-[15px] rounded-[var(--radius-sm)]',
+  lg: 'min-h-[48px] px-6 text-[15px] rounded-[var(--radius-sm)]',
 };
 
 export function Button({
@@ -46,7 +48,7 @@ export function Button({
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 tracking-[0.015em] transition-colors duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...rest}
     >
       {loading && (

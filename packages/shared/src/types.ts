@@ -57,6 +57,7 @@ export interface MovieSummary {
   durationMinutes: number;
   language: string;
   posterKey: string;
+  inkColor: string;
   releaseYear: number;
   showtimes: ShowtimeSummary[];
 }

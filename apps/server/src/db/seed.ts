@@ -17,6 +17,7 @@ interface SeedMovie {
   durationMinutes: number;
   language: string;
   posterKey: string;
+  inkColor: string;
   releaseYear: number;
 }
 
@@ -31,6 +32,7 @@ const SEED_MOVIES: SeedMovie[] = [
     durationMinutes: 118,
     language: 'Español',
     posterKey: 'noche-de-proyeccion',
+    inkColor: '#2340C8',
     releaseYear: 2026,
   },
   {
@@ -43,6 +45,7 @@ const SEED_MOVIES: SeedMovie[] = [
     durationMinutes: 136,
     language: 'Subtitulada',
     posterKey: 'horizonte-de-sal',
+    inkColor: '#B3261E',
     releaseYear: 2026,
   },
   {
@@ -55,6 +58,7 @@ const SEED_MOVIES: SeedMovie[] = [
     durationMinutes: 112,
     language: 'Subtitulada',
     posterKey: 'la-ultima-estacion',
+    inkColor: '#0F6B4F',
     releaseYear: 2025,
   },
   {
@@ -67,6 +71,7 @@ const SEED_MOVIES: SeedMovie[] = [
     durationMinutes: 98,
     language: 'Español',
     posterKey: 'ecos-del-pacifico',
+    inkColor: '#5B2A86',
     releaseYear: 2026,
   },
   {
@@ -79,6 +84,7 @@ const SEED_MOVIES: SeedMovie[] = [
     durationMinutes: 124,
     language: 'Doblada',
     posterKey: 'mecanica-del-silencio',
+    inkColor: '#0B5C73',
     releaseYear: 2026,
   },
 ];
@@ -212,8 +218,8 @@ export function seedIfEmpty(db: DatabaseSync, nowMs: number = Date.now()): SeedR
 
     // 3. Insert Movies
     const insertMovie = db.prepare(
-      `INSERT INTO movies (slug, title, synopsis, genre, rating, duration_minutes, language, poster_key, release_year)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO movies (slug, title, synopsis, genre, rating, duration_minutes, language, poster_key, ink_color, release_year)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const movieIds: number[] = [];
     for (const m of SEED_MOVIES) {
@@ -227,6 +233,7 @@ export function seedIfEmpty(db: DatabaseSync, nowMs: number = Date.now()): SeedR
           m.durationMinutes,
           m.language,
           m.posterKey,
+          m.inkColor,
           m.releaseYear
         ).lastInsertRowid
       );

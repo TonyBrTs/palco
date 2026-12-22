@@ -10,10 +10,9 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 const VARIANT_CLASSES: Record<CardVariant, string> = {
   default: 'bg-[var(--surface-1)] border border-[var(--border-subtle)]',
-  elevated:
-    'bg-[var(--surface-1)] border border-[var(--border-strong)] shadow-[var(--shadow-card)]',
+  elevated: 'bg-[var(--surface-2)] border border-[var(--border-strong)]',
   interactive:
-    'bg-[var(--surface-1)] border border-[var(--border-subtle)] transition-colors hover:border-[var(--accent-gold-border)] hover:bg-[#171920]',
+    'bg-[var(--surface-1)] border border-[var(--border-subtle)] transition-colors hover:border-[var(--vermilion)] hover:bg-[var(--surface-2)]',
 };
 
 export function Card({
@@ -25,7 +24,7 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-[var(--radius-lg)] ${VARIANT_CLASSES[variant]} ${padded ? 'p-5 sm:p-6' : ''} ${className}`}
+      className={`rounded-[var(--radius-md)] ${VARIANT_CLASSES[variant]} ${padded ? 'p-5 sm:p-6' : ''} ${className}`}
       {...rest}
     >
       {children}

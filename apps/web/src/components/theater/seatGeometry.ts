@@ -151,7 +151,7 @@ function buildSculptedBox(
  * - Subtle recessed stitching channels & organic fabric tension folds
  */
 export function createSculptedCushionGeometry(): THREE.BufferGeometry {
-  return buildSculptedBox(0.62, 0.175, 0.56, 0.052, 16, 6, 14, (x, y, z, nx, ny, nz) => {
+  return buildSculptedBox(0.62, 0.175, 0.56, 0.055, 12, 6, 10, (x, y, z, nx, ny, nz) => {
     const topMask = Math.max(0, ny);
     const frontWaterfall = nz < -0.5 ? -0.015 * Math.pow((-nz - 0.5) / 0.5, 1.8) * topMask : 0;
 
@@ -196,7 +196,7 @@ export function createSculptedCushionGeometry(): THREE.BufferGeometry {
  * - Rear (+Z): tailored convex shell with dual vertical upholstery seams (clearly visible from auditorium view)
  */
 export function createSculptedBackrestGeometry(): THREE.BufferGeometry {
-  return buildSculptedBox(0.6, 0.56, 0.155, 0.05, 16, 14, 6, (x, y, z, nx, ny, nz) => {
+  return buildSculptedBox(0.6, 0.56, 0.155, 0.052, 12, 10, 5, (x, y, z, nx, ny, nz) => {
     const frontMask = Math.max(0, -nz);
     const rearMask = Math.max(0, nz);
 
@@ -233,7 +233,7 @@ export function createSculptedBackrestGeometry(): THREE.BufferGeometry {
  * Soft pillowed cinema headrest with subtle stitched center crease and plump crown.
  */
 export function createSculptedHeadrestGeometry(): THREE.BufferGeometry {
-  return buildSculptedBox(0.49, 0.215, 0.165, 0.055, 12, 8, 6, (x, y, z, nx, ny, nz) => {
+  return buildSculptedBox(0.49, 0.215, 0.165, 0.058, 8, 6, 5, (x, y, z, nx, ny, nz) => {
     const pillow = 0.014 * (1 - nx * nx * 0.78) * (1 - ny * ny * 0.78);
     const centerPinch = -0.0045 * Math.exp(-Math.pow(ny / 0.14, 2)) * (1 - nx * nx * 0.5);
     const dir = nz < 0 ? -1 : 1;
@@ -249,7 +249,7 @@ export function createSculptedHeadrestGeometry(): THREE.BufferGeometry {
  * - Subtle ergonomic forearm depression along the top pad
  */
 export function createSculptedArmrestGeometry(): THREE.BufferGeometry {
-  return buildSculptedBox(0.105, 0.28, 0.53, 0.032, 8, 8, 14, (x, y, z, nx, ny, nz) => {
+  return buildSculptedBox(0.105, 0.28, 0.53, 0.034, 6, 5, 8, (x, y, z, nx, ny, nz) => {
     const topCap = ny > 0.35 ? (ny - 0.35) / 0.65 : 0;
     const flareX = Math.sign(nx) * 0.011 * topCap * Math.abs(nx);
     const weltIndent = -Math.sign(nx) * 0.0045 * Math.exp(-Math.pow((ny - 0.36) / 0.09, 2)) * Math.abs(nx);

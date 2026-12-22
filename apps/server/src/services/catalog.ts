@@ -23,13 +23,13 @@ function queryMoviesWithShowtimes(
   const movieRows = slug
     ? (db
         .prepare(
-          `SELECT id, slug, title, synopsis, genre, rating, duration_minutes, language, poster_key, release_year
+          `SELECT id, slug, title, synopsis, genre, rating, duration_minutes, language, poster_key, ink_color, release_year
            FROM movies WHERE slug = ?`
         )
         .all(slug) as Array<Record<string, unknown>>)
     : (db
         .prepare(
-          `SELECT id, slug, title, synopsis, genre, rating, duration_minutes, language, poster_key, release_year
+          `SELECT id, slug, title, synopsis, genre, rating, duration_minutes, language, poster_key, ink_color, release_year
            FROM movies ORDER BY id ASC`
         )
         .all() as Array<Record<string, unknown>>);
@@ -130,6 +130,7 @@ function queryMoviesWithShowtimes(
     durationMinutes: Number(m.duration_minutes),
     language: String(m.language),
     posterKey: String(m.poster_key),
+    inkColor: String(m.ink_color || '#2340C8'),
     releaseYear: Number(m.release_year),
     showtimes: byMovie.get(Number(m.id)) ?? [],
   }));

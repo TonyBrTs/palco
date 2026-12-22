@@ -43,7 +43,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={`flex flex-wrap gap-2 ${className}`}
+      className={`flex flex-nowrap overflow-x-auto ${className}`}
     >
       {options.map((opt, idx) => {
         const active = opt.value === value;
@@ -60,20 +60,16 @@ export function Tabs<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.value)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
-            className={`min-h-[44px] px-4 py-2 rounded-[var(--radius-md)] border text-left transition-colors cursor-pointer ${
+            className={`shrink-0 min-h-[44px] px-2.5 sm:px-4 py-2 border-r border-[var(--tinta)] text-left transition-colors cursor-pointer whitespace-nowrap ${
               active
-                ? 'border-[var(--accent-gold)] bg-[#231d13] text-[var(--text-primary)]'
-                : 'border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--cobalto)] text-white'
+                : 'bg-[var(--papel)] text-[var(--tinta)] hover:bg-[var(--surface-2)]'
             }`}
           >
-            <span className="block text-sm font-semibold capitalize leading-snug">
+            <span className="font-tabular text-[14px] sm:text-[16px] font-bold leading-snug">
               {opt.label}
+              {opt.sublabel ? ` ${opt.sublabel}` : ''}
             </span>
-            {opt.sublabel && (
-              <span className="block text-xs text-[var(--text-secondary)] mt-0.5">
-                {opt.sublabel}
-              </span>
-            )}
           </button>
         );
       })}

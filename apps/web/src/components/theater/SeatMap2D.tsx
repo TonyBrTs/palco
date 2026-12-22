@@ -24,21 +24,21 @@ const TYPE_LABELS: Record<SeatWithStatus['seatType'], string> = {
 
 function getSeatClasses(seat: SeatWithStatus): string {
   if (seat.status === 'mine') {
-    return 'bg-[var(--seat-mine)] text-[#071f14] border-[#6cf0b3] font-bold shadow-sm';
+    return 'bg-[#1F8F5C] text-[#FAF8F4] border-[#5CE6A5] font-bold cursor-pointer';
   }
   if (seat.status === 'held') {
-    return 'bg-[var(--seat-held)]/65 text-[#e6dfd2] border-[#968a78] border-dashed cursor-not-allowed opacity-90';
+    return 'bg-[#3A3832] text-[#B9B3A8] border-[#77766F] border-dashed cursor-not-allowed opacity-85';
   }
   if (seat.status === 'sold' || seat.status === 'disabled') {
-    return 'bg-[var(--seat-sold)] text-[#f2b8bc] border-[#9e353d] cursor-not-allowed opacity-90';
+    return 'bg-[#7A1F27] text-[#F5C6CA] border-[#B53B46] cursor-not-allowed opacity-90';
   }
   if (seat.seatType === 'vip') {
-    return 'bg-[var(--seat-vip)] text-[#1a1405] border-[#f5d56c] hover:bg-[#cfa42f] font-semibold cursor-pointer';
+    return 'bg-[#9C7A44] text-[#11110F] border-[#D8B67A] hover:bg-[#B48E51] font-semibold cursor-pointer';
   }
   if (seat.seatType === 'accessible') {
-    return 'bg-[var(--seat-accessible)] text-[#f0f7ff] border-[#5ba3e0] hover:bg-[#4995d6] cursor-pointer';
+    return 'bg-[#1E6F7A] text-[#F2F6F7] border-[#52C7D6] hover:bg-[#278592] cursor-pointer';
   }
-  return 'bg-[var(--seat-standard)] text-[var(--text-primary)] border-[#566075] hover:bg-[#4d5669] cursor-pointer';
+  return 'bg-[#2B5685] text-[#F2F6FA] border-[#64A3E8] hover:bg-[#386BA3] hover:border-[var(--paper)] cursor-pointer';
 }
 
 export function SeatMap2D({ layout, seats, pendingSeatId, onSeatClick }: SeatMap2DProps) {
@@ -84,20 +84,26 @@ export function SeatMap2D({ layout, seats, pendingSeatId, onSeatClick }: SeatMap
   };
 
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[#111115] p-4 sm:p-6">
-      <div className="mx-auto mb-7 max-w-xl text-center">
-        <div className="h-2.5 w-full rounded-b-full bg-gradient-to-r from-[#5a4a33] via-[#f0dec0] to-[#5a4a33] opacity-90" />
-        <p className="mt-2 text-[11px] font-mono-tabular uppercase tracking-[0.22em] text-[var(--text-secondary)]">
-          Pantalla
+    <div className="w-full overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)] p-5 sm:p-7">
+      {/* Editorial cinema screen bar */}
+      <div className="mx-auto mb-8 max-w-xl text-center">
+        <div className="h-[3px] w-full bg-[var(--paper)]/85" />
+        <div className="mx-auto mt-1 h-px w-3/4 bg-[var(--vermilion)]/75" />
+        <p className="mt-2.5 font-mono-tabular text-[11px] uppercase tracking-[0.22em] text-[var(--on-dark-muted)]">
+          Pantalla · Proyección
         </p>
       </div>
 
-      <div className="inline-flex min-w-full flex-col items-center gap-2" role="grid" aria-label="Mapa de campos de la sala">
+      <div
+        className="inline-flex min-w-full flex-col items-center gap-2"
+        role="grid"
+        aria-label="Mapa de campos de la sala"
+      >
         {rows.map(([rowLabel, rowSeats]) => (
           <div key={rowLabel} role="row" className="flex items-center gap-1.5 sm:gap-2">
             <span
               role="rowheader"
-              className="w-6 text-center font-mono-tabular text-xs font-semibold text-[var(--accent-gold)]"
+              className="w-6 text-center font-mono-tabular text-[12px] font-semibold text-[var(--muted-paper)]"
             >
               {rowLabel}
             </span>
@@ -129,15 +135,15 @@ export function SeatMap2D({ layout, seats, pendingSeatId, onSeatClick }: SeatMap
                     title={`${seat.code} · ${TYPE_LABELS[seat.seatType]} · ${formatCRC(seat.priceCrc)} (${STATUS_LABELS[seat.status]})`}
                     aria-label={`Campo ${seat.code}, ${TYPE_LABELS[seat.seatType]}, ${formatCRC(seat.priceCrc)}, ${STATUS_LABELS[seat.status]}`}
                     aria-pressed={seat.status === 'mine'}
-                    className={`h-9 w-8 sm:h-10 sm:w-9 rounded-t-lg rounded-b-sm border text-[11px] font-mono-tabular flex flex-col items-center justify-center transition-colors ${getSeatClasses(seat)}`}
+                    className={`h-9 w-8 sm:h-10 sm:w-9 rounded-[var(--radius-sm)] border text-[11px] font-mono-tabular flex flex-col items-center justify-center transition-colors ${getSeatClasses(seat)}`}
                   >
                     <span>{seat.status === 'sold' ? '×' : seat.colNumber}</span>
                     {seat.status === 'held' ? (
                       <span className="text-[8px] leading-none opacity-95">HOLD</span>
                     ) : seat.status === 'sold' ? (
-                      <span className="text-[8px] leading-none opacity-80">{seat.colNumber}</span>
+                      <span className="text-[8px] leading-none opacity-75">{seat.colNumber}</span>
                     ) : seat.seatType === 'vip' ? (
-                      <span className="text-[8px] leading-none opacity-85">VIP</span>
+                      <span className="text-[8px] leading-none opacity-90">VIP</span>
                     ) : seat.seatType === 'accessible' ? (
                       <span className="text-[8px] leading-none opacity-95">ACC</span>
                     ) : null}
@@ -148,7 +154,7 @@ export function SeatMap2D({ layout, seats, pendingSeatId, onSeatClick }: SeatMap
 
             <span
               aria-hidden="true"
-              className="w-6 text-center font-mono-tabular text-xs font-semibold text-[var(--accent-gold)]"
+              className="w-6 text-center font-mono-tabular text-[12px] font-semibold text-[var(--muted-paper)]"
             >
               {rowLabel}
             </span>
@@ -156,7 +162,35 @@ export function SeatMap2D({ layout, seats, pendingSeatId, onSeatClick }: SeatMap
         ))}
       </div>
 
-      <p className="mt-5 text-center text-xs text-[var(--text-secondary)]">
+      {/* Synchronized inline legend */}
+      <div className="mt-7 pt-5 border-t border-[var(--on-dark-border)] flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12px] text-[var(--on-dark-secondary)]">
+        <span className="inline-flex items-center gap-2">
+          <span className="h-3 w-3 rounded-[2px] bg-[#2B5685] border border-[#64A3E8]" aria-hidden="true" />
+          Disponible
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="h-3 w-3 rounded-[2px] bg-[#9C7A44] border border-[#D8B67A]" aria-hidden="true" />
+          VIP
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="h-3 w-3 rounded-[2px] bg-[#1E6F7A] border border-[#52C7D6]" aria-hidden="true" />
+          Accesible
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="h-3 w-3 rounded-[2px] bg-[#1F8F5C] border border-[#5CE6A5]" aria-hidden="true" />
+          Tu selección
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="h-3 w-3 rounded-[2px] bg-[#3A3832] border border-dashed border-[#77766F]" aria-hidden="true" />
+          Apartado
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="h-3 w-3 rounded-[2px] bg-[#7A1F27] border border-[#B53B46]" aria-hidden="true" />
+          Ocupado
+        </span>
+      </div>
+
+      <p className="mt-3 text-center font-mono-tabular text-[11px] text-[var(--on-dark-muted)]">
         Usa las flechas del teclado y Enter o Espacio para seleccionar campos sin ratón.
       </p>
     </div>

@@ -1,25 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
-import { Bloom, DepthOfField, EffectComposer, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
-import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import {
   computeHallTotalWidth,
   computeSeatTransform,
   type HallLayoutConfig,
   type SeatWithStatus,
+  type ShowtimeFormat,
 } from '@palco/shared';
 import {
-  createAcousticFeltPbr,
-  createAcousticWoodPbr,
   createCinemaCarpetPbr,
   createContactAoTexture,
   createVelvetFabricPbr,
   createWornLeatherPbr,
 } from './pbrMaterials.js';
 import {
-  attachInstanceRoughnessShader,
   computeSeatVariation,
   createSculptedArmrestGeometry,
   createSculptedBackrestGeometry,
@@ -35,6 +31,8 @@ interface TheaterScene3DProps {
   colsCount: number;
   hallName: string;
   movieTitle: string;
+  posterKey?: string;
+  showtimeFormat?: ShowtimeFormat;
   seats: SeatWithStatus[];
   viewAngle: CinemaViewAngle;
   focusedSeatId: number | null;
@@ -44,45 +42,49 @@ interface TheaterScene3DProps {
 }
 
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
+const NOOP_RAYCAST = () => null;
 
-// Deep, refined architectural palette: blue = standard available, yellow = VIP leather, emerald green = mine, red = unavailable
+// Architectural seat semantic palette:
+// Blue = standard available, Warm Cognac = VIP leather, Teal = accessible,
+// Emerald Green = buyer's selection, Crimson Red = occupied/unavailable
 const VELVET_COLORS = {
-  standard: new THREE.Color('#324d6e'),
-  standardHover: new THREE.Color('#cfdcf0'),
-  accessible: new THREE.Color('#246a7d'),
-  accessibleHover: new THREE.Color('#7ccde0'),
-  mine: new THREE.Color('#238c5c'),
-  mineHover: new THREE.Color('#38b57c'),
-  held: new THREE.Color('#5c5347'),
-  sold: new THREE.Color('#6e1e26'),
-  disabled: new THREE.Color('#121318'),
+  standard: new THREE.Color('#2b5685'),
+  standardHover: new THREE.Color('#8ab8e6'),
+  accessible: new THREE.Color('#1e6f7a'),
+  accessibleHover: new THREE.Color('#6ec9d6'),
+  mine: new THREE.Color('#1f8f5c'),
+  mineHover: new THREE.Color('#2fb577'),
+  held: new THREE.Color('#565249'),
+  sold: new THREE.Color('#7a1f27'),
+  disabled: new THREE.Color('#141412'),
 };
 
 const LEATHER_COLORS = {
-  vip: new THREE.Color('#a67c1c'),
-  vipHover: new THREE.Color('#f0d88b'),
-  mine: new THREE.Color('#218557'),
-  mineHover: new THREE.Color('#36b078'),
-  held: new THREE.Color('#574e42'),
-  sold: new THREE.Color('#6b1d24'),
-  disabled: new THREE.Color('#121318'),
+  vip: new THREE.Color('#8f6b3a'),
+  vipHover: new THREE.Color('#dfcaa0'),
+  mine: new THREE.Color('#1f8f5c'),
+  mineHover: new THREE.Color('#2fb577'),
+  held: new THREE.Color('#565249'),
+  sold: new THREE.Color('#7a1f27'),
+  disabled: new THREE.Color('#141412'),
 };
 
-// Sleek recessed headrest-crest status indicators (subtle architectural backlit tags)
 const CREST_INDICATOR_COLORS = {
-  standard: new THREE.Color('#6ca8e6'),
-  vip: new THREE.Color('#f2c94c'),
-  accessible: new THREE.Color('#47c4d6'),
-  mine: new THREE.Color('#3de094'),
-  held: new THREE.Color('#948978'),
-  hover: new THREE.Color('#f5f7fa'),
-  sold: new THREE.Color('#cc434b'),
-  disabled: new THREE.Color('#16171e'),
+  standard: new THREE.Color('#64a3e8'),
+  vip: new THREE.Color('#e3c382'),
+  accessible: new THREE.Color('#52c7d6'),
+  mine: new THREE.Color('#3be092'),
+  held: new THREE.Color('#8c887d'),
+  hover: new THREE.Color('#e9e5dc'),
+  sold: new THREE.Color('#d94854'),
+  disabled: new THREE.Color('#161613'),
 };
+
+const ARM_BASE_COLOR = new THREE.Color('#24231f');
 
 function getCrestIndicatorColor(seat: SeatWithStatus, hovered: boolean, focused: boolean): THREE.Color {
   if (seat.status === 'disabled') return CREST_INDICATOR_COLORS.disabled;
-  if (seat.status === 'sold') return focused ? new THREE.Color('#e05c64') : CREST_INDICATOR_COLORS.sold;
+  if (seat.status === 'sold') return focused ? new THREE.Color('#eb636e') : CREST_INDICATOR_COLORS.sold;
   if (seat.status === 'held') return CREST_INDICATOR_COLORS.held;
   if (seat.status === 'mine') return CREST_INDICATOR_COLORS.mine;
   if (hovered || focused) return CREST_INDICATOR_COLORS.hover;
@@ -91,11 +93,9 @@ function getCrestIndicatorColor(seat: SeatWithStatus, hovered: boolean, focused:
   return CREST_INDICATOR_COLORS.standard;
 }
 
-const ARM_BASE_COLOR = new THREE.Color('#242228');
-
 function getVelvetColor(seat: SeatWithStatus, hovered: boolean, focused: boolean): THREE.Color {
   if (seat.status === 'disabled') return VELVET_COLORS.disabled;
-  if (seat.status === 'sold') return focused ? new THREE.Color('#8a2b34') : VELVET_COLORS.sold;
+  if (seat.status === 'sold') return focused ? new THREE.Color('#992b35') : VELVET_COLORS.sold;
   if (seat.status === 'held') return VELVET_COLORS.held;
   if (seat.status === 'mine') return hovered || focused ? VELVET_COLORS.mineHover : VELVET_COLORS.mine;
   if (seat.seatType === 'accessible') {
@@ -106,77 +106,50 @@ function getVelvetColor(seat: SeatWithStatus, hovered: boolean, focused: boolean
 
 function getLeatherColor(seat: SeatWithStatus, hovered: boolean, focused: boolean): THREE.Color {
   if (seat.status === 'disabled') return LEATHER_COLORS.disabled;
-  if (seat.status === 'sold') return focused ? new THREE.Color('#872831') : LEATHER_COLORS.sold;
+  if (seat.status === 'sold') return focused ? new THREE.Color('#992b35') : LEATHER_COLORS.sold;
   if (seat.status === 'held') return LEATHER_COLORS.held;
   if (seat.status === 'mine') return hovered || focused ? LEATHER_COLORS.mineHover : LEATHER_COLORS.mine;
   return hovered || focused ? LEATHER_COLORS.vipHover : LEATHER_COLORS.vip;
 }
 
-function drawRealisticCinemaScreen(ctx: CanvasRenderingContext2D, movieTitle: string, t: number): void {
-  const w = 1024;
-  const h = 512;
+function createWhiteCinemaScreenTexture(): THREE.CanvasTexture {
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
 
-  // Deep photographic cinema projection backdrop with warm/cool tonal falloff
-  const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, '#121722');
-  bg.addColorStop(0.5, '#202432');
-  bg.addColorStop(1, '#16131a');
-  ctx.fillStyle = bg;
+  const grad = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.62);
+  grad.addColorStop(0, '#f7f5f0');
+  grad.addColorStop(0.65, '#ece9e1');
+  grad.addColorStop(1, '#d6d2c8');
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle shifting warm projection light wash
-  const cx = 512 + Math.sin(t * 0.35) * 90;
-  const cy = 248 + Math.cos(t * 0.25) * 20;
-  const wash = ctx.createRadialGradient(cx, cy, 30, cx, cy, 480);
-  wash.addColorStop(0, 'rgba(238, 214, 174, 0.48)');
-  wash.addColorStop(0.45, 'rgba(154, 134, 114, 0.2)');
-  wash.addColorStop(1, 'rgba(14, 16, 22, 0)');
-  ctx.fillStyle = wash;
-  ctx.fillRect(0, 0, w, h);
-
-  // Subtle cool-slate cinema rim wash on opposite side
-  const coolX = 512 - Math.sin(t * 0.35) * 140;
-  const cool = ctx.createRadialGradient(coolX, 270, 20, coolX, 270, 440);
-  cool.addColorStop(0, 'rgba(128, 162, 214, 0.26)');
-  cool.addColorStop(1, 'rgba(14, 16, 22, 0)');
-  ctx.fillStyle = cool;
-  ctx.fillRect(0, 0, w, h);
-
-  // Cinema 2.39:1 matte letterbox bars
-  ctx.fillStyle = '#07080b';
-  ctx.fillRect(0, 0, w, 34);
-  ctx.fillRect(0, h - 34, w, 34);
-
-  // Clean editorial projection typography
-  ctx.fillStyle = 'rgba(225, 218, 208, 0.68)';
-  ctx.font = '500 15px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('PALCO  ·  PROYECCIÓN DIGITAL', 512, 206);
-
-  ctx.fillStyle = '#f5f0e8';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-  ctx.shadowBlur = 24;
-  ctx.font = '600 48px Georgia, serif';
-  const clipped = movieTitle.length > 32 ? `${movieTitle.slice(0, 30)}...` : movieTitle;
-  ctx.fillText(clipped, 512, 274);
-  ctx.shadowBlur = 0;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 function createRowPlaqueTexture(label: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
+  canvas.width = 96;
+  canvas.height = 96;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#15161c';
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = 'rgba(208, 164, 102, 0.48)';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(10, 10, 108, 108);
-  ctx.fillStyle = '#d4aa6a';
-  ctx.font = '600 62px ui-monospace, monospace';
+  ctx.fillStyle = '#11110f';
+  ctx.fillRect(0, 0, 96, 96);
+  ctx.strokeStyle = 'rgba(185, 179, 168, 0.42)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(7, 7, 82, 82);
+  ctx.fillStyle = '#c64b35';
+  ctx.fillRect(7, 7, 82, 5);
+  ctx.fillStyle = '#e9e5dc';
+  ctx.font = '600 44px "IBM Plex Mono", ui-monospace, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 64, 68);
+  ctx.fillText(label, 48, 53);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -195,146 +168,61 @@ function RowMarkerPlaque({
   useEffect(() => () => texture.dispose(), [texture]);
 
   return (
-    <mesh position={position} rotation={[-Math.PI / 2.1, 0, 0]}>
+    <mesh position={position} rotation={[-Math.PI / 2.1, 0, 0]} raycast={NOOP_RAYCAST}>
       <planeGeometry args={[0.38, 0.38]} />
-      <meshStandardMaterial
-        map={texture}
-        emissive="#be9456"
-        emissiveMap={texture}
-        emissiveIntensity={0.44}
-        roughness={0.68}
-      />
+      <meshBasicMaterial map={texture} />
     </mesh>
   );
 }
 
 function CinemaScreenAndBeams({
   layout,
-  movieTitle,
   feltMat,
   carpetMat,
 }: {
   layout: HallLayoutConfig;
-  movieTitle: string;
-  feltMat: THREE.MeshStandardMaterial;
-  carpetMat: THREE.MeshStandardMaterial;
+  feltMat: THREE.MeshLambertMaterial;
+  carpetMat: THREE.MeshLambertMaterial;
 }) {
-  const { canvas, ctx, texture } = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 1024;
-    c.height = 512;
-    const context = c.getContext('2d');
-    if (context) drawRealisticCinemaScreen(context, movieTitle, 0);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    return { canvas: c, ctx: context, texture: tex };
-  }, [movieTitle]);
-
-  const centerBounceRef = useRef<THREE.PointLight>(null);
-  const leftBounceRef = useRef<THREE.PointLight>(null);
-  const rightBounceRef = useRef<THREE.PointLight>(null);
-  const lastDrawRef = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      texture.dispose();
-      canvas.width = 0;
-      canvas.height = 0;
-    };
-  }, [texture, canvas]);
-
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    const wave = Math.sin(t * 0.45);
-    if (centerBounceRef.current) {
-      centerBounceRef.current.intensity = 20 + wave * 2.2;
-    }
-    if (leftBounceRef.current) {
-      leftBounceRef.current.intensity = 11 - wave * 1.4;
-    }
-    if (rightBounceRef.current) {
-      rightBounceRef.current.intensity = 11 + wave * 1.4;
-    }
-    if (ctx && t - lastDrawRef.current > 0.1) {
-      lastDrawRef.current = t;
-      drawRealisticCinemaScreen(ctx, movieTitle, t);
-      texture.needsUpdate = true;
-    }
-  });
+  const texture = useMemo(() => createWhiteCinemaScreenTexture(), []);
+  useEffect(() => () => texture.dispose(), [texture]);
 
   const screenCenterY = 1.1 + layout.screenHeight / 2;
-  const sideSpan = layout.screenWidth * 0.34;
 
   return (
     <group position={[0, screenCenterY, layout.screenDistanceZ]}>
       {/* Dark acoustic felt masking surrounding the screen */}
-      <mesh position={[0, 0, -0.22]} material={feltMat}>
+      <mesh position={[0, 0, -0.22]} material={feltMat} raycast={NOOP_RAYCAST}>
         <boxGeometry args={[layout.screenWidth + 4.0, layout.screenHeight + 2.4, 0.14]} />
       </mesh>
 
-      {/* Matte velvet screen border */}
-      <mesh position={[0, 0, -0.08]}>
+      {/* Matte screen border */}
+      <mesh position={[0, 0, -0.08]} raycast={NOOP_RAYCAST}>
         <boxGeometry args={[layout.screenWidth + 0.52, layout.screenHeight + 0.44, 0.12]} />
-        <meshStandardMaterial color="#0b0c10" roughness={0.96} />
+        <meshBasicMaterial color="#0b0b09" />
       </mesh>
 
-      {/* Perforated cinema projection screen (self-luminous matte surface: zero external specular orbs) */}
-      <mesh>
+      {/* Clean matte white cinema projection screen */}
+      <mesh raycast={NOOP_RAYCAST}>
         <planeGeometry args={[layout.screenWidth, layout.screenHeight]} />
-        <meshStandardMaterial
-          color="#000000"
-          emissive="#ffffff"
-          emissiveMap={texture}
-          emissiveIntensity={1.12}
-          roughness={1.0}
-          metalness={0.0}
-        />
+        <meshBasicMaterial map={texture} toneMapped={false} />
       </mesh>
 
-      {/* Subtle architectural curtain side wash strips */}
+      {/* Signature PALCO Vermilion architectural accent strips flanking the screen */}
       {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * (layout.screenWidth / 2 + 1.4), 0, -0.1]}>
-          <boxGeometry args={[0.03, layout.screenHeight * 0.9, 0.03]} />
-          <meshStandardMaterial
-            color="#d4b07e"
-            emissive="#c49454"
-            emissiveIntensity={0.85}
-            roughness={0.4}
-          />
+        <mesh key={side} position={[side * (layout.screenWidth / 2 + 1.4), 0, -0.1]} raycast={NOOP_RAYCAST}>
+          <boxGeometry args={[0.035, layout.screenHeight * 0.88, 0.03]} />
+          <meshBasicMaterial color="#d45740" />
         </mesh>
       ))}
 
       {/* Low carpeted stage lip beneath screen */}
-      <mesh position={[0, -layout.screenHeight / 2 - 0.72, 0.65]} material={carpetMat} receiveShadow>
+      <mesh position={[0, -layout.screenHeight / 2 - 0.72, 0.65]} material={carpetMat} raycast={NOOP_RAYCAST}>
         <boxGeometry args={[layout.screenWidth + 2.6, 0.34, 1.45]} />
       </mesh>
 
-      {/* Primary cinema screen reflection bounce rig illuminating the seating bowl */}
-      <pointLight
-        ref={centerBounceRef}
-        position={[0, 0.7, 3.6]}
-        color="#d4e0f2"
-        intensity={20}
-        distance={34}
-        decay={1.85}
-      />
-      <pointLight
-        ref={leftBounceRef}
-        position={[-sideSpan, 0.4, 2.8]}
-        color="#bfd3ee"
-        intensity={11}
-        distance={26}
-        decay={1.9}
-      />
-      <pointLight
-        ref={rightBounceRef}
-        position={[sideSpan, 0.4, 2.8]}
-        color="#e4d2b8"
-        intensity={11}
-        distance={26}
-        decay={1.9}
-      />
+      {/* Single screen bounce light illuminating the seating bowl */}
+      <pointLight position={[0, 0.8, 4.0]} color="#ece6da" intensity={24} distance={36} decay={1.8} />
     </group>
   );
 }
@@ -349,12 +237,9 @@ function RealisticHallInterior({
   layout: HallLayoutConfig;
   rowsCount: number;
   colsCount: number;
-  carpetMat: THREE.MeshStandardMaterial;
-  feltMat: THREE.MeshStandardMaterial;
+  carpetMat: THREE.MeshLambertMaterial;
+  feltMat: THREE.MeshLambertMaterial;
 }) {
-  const woodPbr = useMemo(() => createAcousticWoodPbr(), []);
-  useEffect(() => () => woodPbr.dispose(), [woodPbr]);
-
   const totalWidth = computeHallTotalWidth(layout, colsCount);
   const innerHalfW = totalWidth / 2 + 3.6;
   const hallWidth = innerHalfW * 2;
@@ -364,11 +249,13 @@ function RealisticHallInterior({
   const hallDepth = backZ - frontZ;
   const centerZ = (frontZ + backZ) / 2;
   const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxStepY + 8.2;
+  const ceilingY = maxStepY + 12.5;
 
-  // Per-row aisle guides (restrained warm tungsten low-glare recessed LEDs)
+  const tierDepth = layout.curveAngleDeg > 0 ? layout.rowSpacing + 0.92 : layout.rowSpacing + 0.08;
+  const tierOffsetZ = layout.curveAngleDeg > 0 ? -0.35 : 0;
+
   const aisleStrips = useMemo(() => {
-    const strips: Array<{ key: string; x: number; y: number; z: number; rotationY: number }> = [];
+    const strips: Array<{ x: number; y: number; z: number; rotationY: number }> = [];
     for (let r = 0; r < rowsCount; r++) {
       for (const afterCol of layout.aisleAfterCols) {
         const leftSeat = computeSeatTransform(layout, {
@@ -382,7 +269,6 @@ function RealisticHallInterior({
           totalCols: colsCount,
         });
         strips.push({
-          key: `${r}-${afterCol}`,
           x: (leftSeat.x + rightSeat.x) / 2,
           y: r * layout.rowElevationStep + 0.105,
           z: (leftSeat.z + rightSeat.z) / 2,
@@ -393,57 +279,70 @@ function RealisticHallInterior({
     return strips;
   }, [layout, rowsCount, colsCount]);
 
-  // Smoked walnut acoustic wall slats & warm recessed wall sconces
+  const rowPlaques = useMemo(() => {
+    const items: Array<{ key: string; label: string; position: [number, number, number] }> = [];
+    for (let rowIndex = 0; rowIndex < rowsCount; rowIndex++) {
+      const y = rowIndex * layout.rowElevationStep;
+      const label = String.fromCharCode(65 + rowIndex);
+      const leftEdge = computeSeatTransform(layout, { rowIndex, colIndex: 0, totalCols: colsCount });
+      const rightEdge = computeSeatTransform(layout, {
+        rowIndex,
+        colIndex: colsCount - 1,
+        totalCols: colsCount,
+      });
+      items.push({ key: `${label}-L`, label, position: [leftEdge.x - 1.0, y + 0.14, leftEdge.z] });
+      items.push({ key: `${label}-R`, label, position: [rightEdge.x + 1.0, y + 0.14, rightEdge.z] });
+    }
+    return items;
+  }, [layout, rowsCount, colsCount]);
+
   const ribMeshRef = useRef<THREE.InstancedMesh>(null);
   const sconceMeshRef = useRef<THREE.InstancedMesh>(null);
   const speakerMeshRef = useRef<THREE.InstancedMesh>(null);
+  const riserStripRef = useRef<THREE.InstancedMesh>(null);
+  const aisleStripRef = useRef<THREE.InstancedMesh>(null);
 
-  const ribCountPerSide = Math.max(14, Math.floor(hallDepth / 0.58));
+  const ribCountPerSide = Math.max(12, Math.floor(hallDepth / 0.72));
   const bayCountPerSide = 4;
 
-  const ribGeo = useMemo(() => new THREE.BoxGeometry(0.11, ceilingY - 0.3, 0.13), [ceilingY]);
-  const ribMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        map: woodPbr.map,
-        normalMap: woodPbr.normalMap,
-        normalScale: new THREE.Vector2(0.82, 0.82),
-        roughnessMap: woodPbr.roughnessMap,
-        roughness: 0.82,
-        metalness: 0.04,
-      }),
-    [woodPbr]
-  );
-  const sconceGeo = useMemo(() => new THREE.BoxGeometry(0.035, 1.85, 0.05), []);
-  const sconceMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#e6c084',
-        emissive: '#d89f52',
-        emissiveIntensity: 1.35,
-        roughness: 0.35,
-      }),
-    []
-  );
-  const speakerGeo = useMemo(() => new THREE.BoxGeometry(0.28, 0.52, 0.36), []);
-  const speakerMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#14151b', roughness: 0.68, metalness: 0.32 }),
-    []
-  );
+  const shared = useMemo(() => {
+    const ribGeo = new THREE.BoxGeometry(0.11, ceilingY - 0.3, 0.13);
+    const ribMat = new THREE.MeshLambertMaterial({ color: '#271e18' });
+    const sconceGeo = new THREE.BoxGeometry(0.035, 1.85, 0.05);
+    const sconceMat = new THREE.MeshBasicMaterial({ color: '#e2ba7c' });
+    const speakerGeo = new THREE.BoxGeometry(0.28, 0.52, 0.36);
+    const speakerMat = new THREE.MeshLambertMaterial({ color: '#171714' });
+    const riserGeo = new THREE.BoxGeometry(hallWidth - 1.4, 0.016, 0.025);
+    const riserMat = new THREE.MeshBasicMaterial({ color: '#9c7844' });
+    const aisleGeo = new THREE.BoxGeometry(0.055, 0.016, layout.rowSpacing * 0.62);
+    const aisleMat = new THREE.MeshBasicMaterial({ color: '#dfba7c' });
+    const coveGeo = new THREE.BoxGeometry(hallWidth - 2.8, 0.02, 0.04);
+    const coveMat = new THREE.MeshBasicMaterial({ color: '#a88148' });
+    return {
+      ribGeo,
+      ribMat,
+      sconceGeo,
+      sconceMat,
+      speakerGeo,
+      speakerMat,
+      riserGeo,
+      riserMat,
+      aisleGeo,
+      aisleMat,
+      coveGeo,
+      coveMat,
+    };
+  }, [ceilingY, hallWidth, layout.rowSpacing]);
 
   useEffect(() => {
     return () => {
-      ribGeo.dispose();
-      ribMat.dispose();
-      sconceGeo.dispose();
-      sconceMat.dispose();
-      speakerGeo.dispose();
-      speakerMat.dispose();
+      Object.values(shared).forEach((item) => item.dispose());
     };
-  }, [ribGeo, ribMat, sconceGeo, sconceMat, speakerGeo, speakerMat]);
+  }, [shared]);
 
   useEffect(() => {
     const dummy = new THREE.Object3D();
+
     if (ribMeshRef.current) {
       let idx = 0;
       for (const side of [-1, 1]) {
@@ -457,6 +356,7 @@ function RealisticHallInterior({
       }
       ribMeshRef.current.instanceMatrix.needsUpdate = true;
     }
+
     if (sconceMeshRef.current && speakerMeshRef.current) {
       let idx = 0;
       for (const side of [-1, 1]) {
@@ -480,158 +380,146 @@ function RealisticHallInterior({
       sconceMeshRef.current.instanceMatrix.needsUpdate = true;
       speakerMeshRef.current.instanceMatrix.needsUpdate = true;
     }
-  }, [ribCountPerSide, frontZ, hallDepth, innerHalfW, ceilingY]);
 
-  const tierDepth = layout.curveAngleDeg > 0 ? layout.rowSpacing + 0.92 : layout.rowSpacing + 0.08;
-  const tierOffsetZ = layout.curveAngleDeg > 0 ? -0.35 : 0;
+    if (riserStripRef.current) {
+      for (let r = 0; r < rowsCount; r++) {
+        const y = r * layout.rowElevationStep;
+        const z = r * layout.rowSpacing;
+        dummy.position.set(0, y + 0.095, z + tierOffsetZ - tierDepth / 2 + 0.02);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        riserStripRef.current.setMatrixAt(r, dummy.matrix);
+      }
+      riserStripRef.current.instanceMatrix.needsUpdate = true;
+    }
 
-  // Rear projection booth position
+    if (aisleStripRef.current) {
+      aisleStrips.forEach((strip, idx) => {
+        dummy.position.set(strip.x, strip.y, strip.z);
+        dummy.rotation.set(0, strip.rotationY, 0);
+        dummy.updateMatrix();
+        aisleStripRef.current!.setMatrixAt(idx, dummy.matrix);
+      });
+      aisleStripRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [
+    ribCountPerSide,
+    frontZ,
+    hallDepth,
+    innerHalfW,
+    ceilingY,
+    rowsCount,
+    layout.rowElevationStep,
+    layout.rowSpacing,
+    tierOffsetZ,
+    tierDepth,
+    aisleStrips,
+  ]);
+
   const boothY = ceilingY - 1.25;
   const boothZ = backZ - 0.12;
-
-  // Dim warm architectural wall-wash & aisle-adjacent grazing point lights
-  const wallLightZ = [frontZ + hallDepth * 0.34, frontZ + hallDepth * 0.72];
 
   return (
     <group>
       {/* Carpeted main floor */}
-      <mesh position={[0, -0.2, centerZ]} material={carpetMat} receiveShadow>
+      <mesh position={[0, -0.2, centerZ]} material={carpetMat} raycast={NOOP_RAYCAST}>
         <boxGeometry args={[hallWidth, 0.35, hallDepth]} />
       </mesh>
 
-      {/* Stepped carpeted tiers + subtle tungsten riser nosing + row plaques */}
+      {/* Stepped carpeted tiers */}
       {Array.from({ length: rowsCount }).map((_, rowIndex) => {
         const y = rowIndex * layout.rowElevationStep;
         const z = rowIndex * layout.rowSpacing;
         const stepHeight = y + 0.25;
-        const label = String.fromCharCode(65 + rowIndex);
-        const leftEdge = computeSeatTransform(layout, {
-          rowIndex,
-          colIndex: 0,
-          totalCols: colsCount,
-        });
-        const rightEdge = computeSeatTransform(layout, {
-          rowIndex,
-          colIndex: colsCount - 1,
-          totalCols: colsCount,
-        });
-
         return (
-          <group key={label}>
-            <mesh position={[0, stepHeight / 2 - 0.15, z + tierOffsetZ]} material={carpetMat} receiveShadow>
-              <boxGeometry args={[hallWidth - 0.3, stepHeight, tierDepth]} />
-            </mesh>
-            {/* Dim warm recessed step nosing */}
-            <mesh position={[0, y + 0.095, z + tierOffsetZ - tierDepth / 2 + 0.02]}>
-              <boxGeometry args={[hallWidth - 1.4, 0.016, 0.025]} />
-              <meshStandardMaterial color="#8f6c38" emissive="#c9964e" emissiveIntensity={0.48} />
-            </mesh>
-            <RowMarkerPlaque label={label} position={[leftEdge.x - 1.0, y + 0.14, leftEdge.z]} />
-            <RowMarkerPlaque label={label} position={[rightEdge.x + 1.0, y + 0.14, rightEdge.z]} />
-          </group>
+          <mesh
+            key={rowIndex}
+            position={[0, stepHeight / 2 - 0.15, z + tierOffsetZ]}
+            material={carpetMat}
+            raycast={NOOP_RAYCAST}
+          >
+            <boxGeometry args={[hallWidth - 0.3, stepHeight, tierDepth]} />
+          </mesh>
         );
       })}
 
+      {/* Instanced riser step nosing & aisle strips (2 draw calls total) */}
+      <instancedMesh
+        ref={riserStripRef}
+        args={[shared.riserGeo, shared.riserMat, rowsCount]}
+        raycast={NOOP_RAYCAST}
+      />
+      {aisleStrips.length > 0 && (
+        <instancedMesh
+          ref={aisleStripRef}
+          args={[shared.aisleGeo, shared.aisleMat, aisleStrips.length]}
+          raycast={NOOP_RAYCAST}
+        />
+      )}
+
+      {/* Row plaques */}
+      {rowPlaques.map((p) => (
+        <RowMarkerPlaque key={p.key} label={p.label} position={p.position} />
+      ))}
+
       {/* Rear mezzanine landing */}
-      <mesh position={[0, maxStepY / 2 - 0.02, backZ - 2.85]} material={carpetMat} receiveShadow>
+      <mesh position={[0, maxStepY / 2 - 0.02, backZ - 2.85]} material={carpetMat} raycast={NOOP_RAYCAST}>
         <boxGeometry args={[hallWidth - 0.2, maxStepY + 0.28, 5.7]} />
       </mesh>
 
-      {/* Dim warm aisle step lights */}
-      {aisleStrips.map((strip) => (
-        <mesh
-          key={strip.key}
-          position={[strip.x, strip.y, strip.z]}
-          rotation={[0, strip.rotationY, 0]}
-        >
-          <boxGeometry args={[0.055, 0.016, layout.rowSpacing * 0.62]} />
-          <meshStandardMaterial color="#e5be80" emissive="#d99f4a" emissiveIntensity={0.96} />
-        </mesh>
-      ))}
-
-      {/* Enclosed acoustic felt walls and ceiling (retaining rich charcoal detail) */}
-      <mesh position={[0, ceilingY / 2 - 0.2, frontZ]} material={feltMat}>
+      {/* Enclosed acoustic felt walls and ceiling */}
+      <mesh position={[0, ceilingY / 2 - 0.2, frontZ]} material={feltMat} raycast={NOOP_RAYCAST}>
         <planeGeometry args={[hallWidth, ceilingY + 0.6]} />
       </mesh>
-      <mesh position={[0, ceilingY / 2 - 0.2, backZ]} rotation={[0, Math.PI, 0]} material={feltMat}>
+      <mesh position={[0, ceilingY / 2 - 0.2, backZ]} rotation={[0, Math.PI, 0]} material={feltMat} raycast={NOOP_RAYCAST}>
         <planeGeometry args={[hallWidth, ceilingY + 0.6]} />
       </mesh>
-      <mesh position={[-innerHalfW, ceilingY / 2 - 0.2, centerZ]} rotation={[0, Math.PI / 2, 0]} material={feltMat} receiveShadow>
+      <mesh position={[-innerHalfW, ceilingY / 2 - 0.2, centerZ]} rotation={[0, Math.PI / 2, 0]} material={feltMat} raycast={NOOP_RAYCAST}>
         <planeGeometry args={[hallDepth, ceilingY + 0.6]} />
       </mesh>
-      <mesh position={[innerHalfW, ceilingY / 2 - 0.2, centerZ]} rotation={[0, -Math.PI / 2, 0]} material={feltMat} receiveShadow>
+      <mesh position={[innerHalfW, ceilingY / 2 - 0.2, centerZ]} rotation={[0, -Math.PI / 2, 0]} material={feltMat} raycast={NOOP_RAYCAST}>
         <planeGeometry args={[hallDepth, ceilingY + 0.6]} />
       </mesh>
-      <mesh position={[0, ceilingY, centerZ]} rotation={[Math.PI / 2, 0, 0]} material={feltMat}>
+      <mesh position={[0, ceilingY, centerZ]} rotation={[Math.PI / 2, 0, 0]} material={feltMat} raycast={NOOP_RAYCAST}>
         <planeGeometry args={[hallWidth, hallDepth]} />
       </mesh>
 
-      {/* Suspended architectural ceiling acoustic felt soffits with soft warm indirect coves */}
+      {/* Ceiling acoustic soffits */}
       {[0.24, 0.5, 0.76].map((frac, idx) => {
         const z = frontZ + frac * hallDepth;
         return (
           <group key={idx} position={[0, ceilingY - 0.24, z]}>
-            <mesh material={feltMat}>
+            <mesh material={feltMat} raycast={NOOP_RAYCAST}>
               <boxGeometry args={[hallWidth - 2.4, 0.16, 1.9]} />
             </mesh>
-            <mesh position={[0, -0.085, -0.92]}>
-              <boxGeometry args={[hallWidth - 2.8, 0.02, 0.04]} />
-              <meshStandardMaterial color="#d4a664" emissive="#cc964b" emissiveIntensity={0.78} />
-            </mesh>
+            <mesh position={[0, -0.085, -0.92]} geometry={shared.coveGeo} material={shared.coveMat} raycast={NOOP_RAYCAST} />
           </group>
         );
       })}
 
-      {/* Smoked dark walnut vertical slats, warm sconces & surround speakers */}
-      <instancedMesh ref={ribMeshRef} args={[ribGeo, ribMat, ribCountPerSide * 2]} receiveShadow />
-      <instancedMesh ref={sconceMeshRef} args={[sconceGeo, sconceMat, bayCountPerSide * 2]} />
-      <instancedMesh ref={speakerMeshRef} args={[speakerGeo, speakerMat, bayCountPerSide * 2]} />
+      {/* Instanced smoked walnut acoustic wall slats, sconces & speakers */}
+      <instancedMesh ref={ribMeshRef} args={[shared.ribGeo, shared.ribMat, ribCountPerSide * 2]} raycast={NOOP_RAYCAST} />
+      <instancedMesh ref={sconceMeshRef} args={[shared.sconceGeo, shared.sconceMat, bayCountPerSide * 2]} raycast={NOOP_RAYCAST} />
+      <instancedMesh ref={speakerMeshRef} args={[shared.speakerGeo, shared.speakerMat, bayCountPerSide * 2]} raycast={NOOP_RAYCAST} />
 
-      {/* Warm dim tungsten wall-wash point lights grazing the smoked walnut slats & outer aisles */}
-      {wallLightZ.map((wz, i) => (
-        <group key={i}>
-          <pointLight
-            position={[-(innerHalfW - 0.95), 3.3 + i * 0.85, wz]}
-            color="#ebb873"
-            intensity={4.2}
-            distance={11}
-            decay={2}
-          />
-          <pointLight
-            position={[innerHalfW - 0.95, 3.3 + i * 0.85, wz]}
-            color="#ebb873"
-            intensity={4.2}
-            distance={11}
-            decay={2}
-          />
-        </group>
-      ))}
-
-      {/* Subtle warm floor-level aisle glow light mid-auditorium */}
+      {/* Warm mid-auditorium ambient aisle fill */}
       <pointLight
-        position={[0, maxStepY * 0.45 + 0.55, depthZ * 0.52]}
-        color="#d99f54"
-        intensity={2.4}
-        distance={13}
-        decay={2}
+        position={[0, maxStepY * 0.55 + 1.8, depthZ * 0.55]}
+        color="#e5b878"
+        intensity={8.5}
+        distance={24}
+        decay={1.8}
       />
 
       {/* Rear projection booth window */}
       <group position={[0, boothY, boothZ]}>
-        <mesh>
+        <mesh raycast={NOOP_RAYCAST}>
           <boxGeometry args={[3.2, 0.78, 0.12]} />
-          <meshStandardMaterial color="#101218" roughness={0.48} metalness={0.45} />
+          <meshLambertMaterial color="#141411" />
         </mesh>
-        <mesh position={[0, 0, -0.07]}>
+        <mesh position={[0, 0, -0.07]} raycast={NOOP_RAYCAST}>
           <planeGeometry args={[2.85, 0.5]} />
-          <meshPhysicalMaterial
-            color="#1c1f29"
-            emissive="#c9a87c"
-            emissiveIntensity={0.34}
-            roughness={0.14}
-            metalness={0.18}
-            clearcoat={0.85}
-          />
+          <meshBasicMaterial color="#4a3e2e" />
         </mesh>
       </group>
     </group>
@@ -639,18 +527,17 @@ function RealisticHallInterior({
 }
 
 /**
- * Photorealistic Dual-Material Instanced Cinema Seats:
- * - Organic sculpted geometries (rounded edges, concave cushion depression, stitch channels, folds)
- * - Full PBR albedo + tangent-space normal + roughness maps (woven upholstery & soft worn leather)
- * - Per-seat deterministic tone, roughness (`aRoughnessOffset`), and subtle rotational/positional variation
- * - Grounded contact-shadow AO planes beneath every seat
+ * High-performance Instanced Cinema Seats:
+ * - Sculpted seat visuals have raycast disabled (NOOP_RAYCAST)
+ * - ONE invisible 12-triangle BoxGeometry InstancedMesh handles all hover/click raycasting (200x faster CPU raycast!)
+ * - O(1) hover patching updates only the 1-2 changed seats instead of looping the entire hall
  */
 function PhotorealisticSeats({
   layout,
   colsCount,
   seats,
   focusedSeatId,
-  hoveredSeatId,
+  isDraggingRef,
   onSeatHover,
   onSeatSelect,
 }: {
@@ -658,48 +545,44 @@ function PhotorealisticSeats({
   colsCount: number;
   seats: SeatWithStatus[];
   focusedSeatId: number | null;
-  hoveredSeatId: number | null;
+  isDraggingRef: React.RefObject<boolean>;
   onSeatHover: (seat: SeatWithStatus | null) => void;
   onSeatSelect: (seat: SeatWithStatus) => void;
 }) {
+  const { invalidate } = useThree();
+  const hoveredIdRef = useRef<number | null>(null);
+
+  const contactAoTex = useMemo(() => createContactAoTexture(), []);
   const velvetPbr = useMemo(() => createVelvetFabricPbr(), []);
   const leatherPbr = useMemo(() => createWornLeatherPbr(), []);
-  const contactAoTex = useMemo(() => createContactAoTexture(), []);
 
   useEffect(() => {
     return () => {
+      contactAoTex.dispose();
       velvetPbr.dispose();
       leatherPbr.dispose();
-      contactAoTex.dispose();
     };
-  }, [velvetPbr, leatherPbr, contactAoTex]);
+  }, [contactAoTex, velvetPbr, leatherPbr]);
 
-  // Split seats cleanly into Woven Fabric (Standard/Accessible) vs Worn Leather (VIP)
-  const { velvetSeats, leatherSeats } = useMemo(() => {
+  // Split seats cleanly into Woven Fabric vs VIP Leather, keeping fast O(1) lookup maps
+  const { velvetSeats, leatherSeats, seatIndexMap, seatById } = useMemo(() => {
     const v: SeatWithStatus[] = [];
     const l: SeatWithStatus[] = [];
-    for (const s of seats) {
-      if (s.seatType === 'vip') l.push(s);
-      else v.push(s);
-    }
-    return { velvetSeats: v, leatherSeats: l };
+    const idxMap = new Map<number, { allIdx: number; isVip: boolean; groupIdx: number }>();
+    const byId = new Map<number, SeatWithStatus>();
+
+    seats.forEach((s, allIdx) => {
+      byId.set(s.id, s);
+      if (s.seatType === 'vip') {
+        idxMap.set(s.id, { allIdx, isVip: true, groupIdx: l.length });
+        l.push(s);
+      } else {
+        idxMap.set(s.id, { allIdx, isVip: false, groupIdx: v.length });
+        v.push(s);
+      }
+    });
+    return { velvetSeats: v, leatherSeats: l, seatIndexMap: idxMap, seatById: byId };
   }, [seats]);
-
-  const velvetTransforms = useMemo(
-    () =>
-      velvetSeats.map((s) =>
-        computeSeatTransform(layout, { rowIndex: s.gridY, colIndex: s.gridX, totalCols: colsCount })
-      ),
-    [layout, colsCount, velvetSeats]
-  );
-
-  const leatherTransforms = useMemo(
-    () =>
-      leatherSeats.map((s) =>
-        computeSeatTransform(layout, { rowIndex: s.gridY, colIndex: s.gridX, totalCols: colsCount })
-      ),
-    [layout, colsCount, leatherSeats]
-  );
 
   const allTransforms = useMemo(
     () =>
@@ -709,330 +592,184 @@ function PhotorealisticSeats({
     [layout, colsCount, seats]
   );
 
-  // Separate geometry clones per instanced group so each holds its own per-instance `aRoughnessOffset` attribute
-  const geos = useMemo(() => {
-    const baseCushion = createSculptedCushionGeometry();
-    const baseBack = createSculptedBackrestGeometry();
-    const baseHead = createSculptedHeadrestGeometry();
+  const variationById = useMemo(() => {
+    const map = new Map<number, ReturnType<typeof computeSeatVariation>>();
+    for (const s of seats) {
+      map.set(s.id, computeSeatVariation(s.id));
+    }
+    return map;
+  }, [seats]);
 
-    const vCushion = baseCushion;
-    const vBack = baseBack;
-    const vHead = baseHead;
-    const lCushion = baseCushion.clone();
-    const lBack = baseBack.clone();
-    const lHead = baseHead.clone();
+  const geos = useMemo(() => {
+    const cushion = createSculptedCushionGeometry();
+    const back = createSculptedBackrestGeometry();
+    const head = createSculptedHeadrestGeometry();
     const arm = createSculptedArmrestGeometry();
-    const pedestal = new THREE.CylinderGeometry(0.085, 0.14, 0.24, 14);
-    const cupRing = new THREE.TorusGeometry(0.038, 0.008, 8, 18);
+    const pedestal = new THREE.CylinderGeometry(0.085, 0.14, 0.24, 10);
+    const cupRing = new THREE.TorusGeometry(0.038, 0.008, 6, 14);
     const aoPlane = new THREE.PlaneGeometry(0.98, 0.88);
     const crestBar = new THREE.BoxGeometry(0.32, 0.024, 0.044);
+    // 12-triangle box collider for ultra-fast raycasting
+    const hitbox = new THREE.BoxGeometry(0.74, 0.96, 0.72);
 
-    // Seed default 1-element roughness offset attributes so frame 0 shader bind is always valid
-    for (const g of [vCushion, vBack, vHead, lCushion, lBack, lHead, arm]) {
-      g.setAttribute('aRoughnessOffset', new THREE.InstancedBufferAttribute(new Float32Array(1), 1));
-    }
-
-    return { vCushion, vBack, vHead, lCushion, lBack, lHead, arm, pedestal, cupRing, aoPlane, crestBar };
+    return { cushion, back, head, arm, pedestal, cupRing, aoPlane, crestBar, hitbox };
   }, []);
 
-  // Authentic PBR Materials with tangent-space normal maps & per-instance roughness variation
-  const velvetMat = useMemo(() => {
-    const mat = new THREE.MeshPhysicalMaterial({
+  // Tactile PBR seat materials (plush matte woven upholstery + soft worn matte-grain aniline leather, zero plastic sheen)
+  const mats = useMemo(() => {
+    const velvet = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       map: velvetPbr.map,
       normalMap: velvetPbr.normalMap,
-      normalScale: new THREE.Vector2(0.92, 0.92),
+      normalScale: new THREE.Vector2(1.15, 1.15),
       roughnessMap: velvetPbr.roughnessMap,
-      roughness: 0.92,
+      roughness: 0.96,
       metalness: 0.0,
-      sheen: 0.42,
-      sheenRoughness: 0.74,
-      sheenColor: new THREE.Color('#8c98ae'),
+      envMapIntensity: 0.45,
     });
-    attachInstanceRoughnessShader(mat, 'palco-velvet-roughness-v1');
-    return mat;
-  }, [velvetPbr]);
-
-  const leatherMat = useMemo(() => {
-    const mat = new THREE.MeshPhysicalMaterial({
+    const leather = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       map: leatherPbr.map,
       normalMap: leatherPbr.normalMap,
-      normalScale: new THREE.Vector2(0.92, 0.92),
+      normalScale: new THREE.Vector2(1.08, 1.08),
       roughnessMap: leatherPbr.roughnessMap,
-      roughness: 0.48,
-      metalness: 0.03,
-      clearcoat: 0.14,
-      clearcoatRoughness: 0.48,
+      roughness: 0.62,
+      metalness: 0.02,
+      envMapIntensity: 0.75,
     });
-    attachInstanceRoughnessShader(mat, 'palco-leather-roughness-v1');
-    return mat;
-  }, [leatherPbr]);
-
-  const armLeatherMat = useMemo(() => {
-    const mat = new THREE.MeshPhysicalMaterial({
+    const armLeather = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       map: leatherPbr.map,
       normalMap: leatherPbr.normalMap,
-      normalScale: new THREE.Vector2(0.75, 0.75),
+      normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: leatherPbr.roughnessMap,
-      roughness: 0.52,
-      metalness: 0.05,
-      clearcoat: 0.11,
-      clearcoatRoughness: 0.5,
+      roughness: 0.68,
+      metalness: 0.04,
+      envMapIntensity: 0.6,
     });
-    attachInstanceRoughnessShader(mat, 'palco-arm-leather-roughness-v1');
-    return mat;
-  }, [leatherPbr]);
-
-  const steelMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#1f212b',
-        roughness: 0.42,
-        metalness: 0.72,
-      }),
-    []
-  );
-
-  const chromeRingMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#5f6473',
-        roughness: 0.28,
-        metalness: 0.84,
-      }),
-    []
-  );
-
-  const contactAoMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        map: contactAoTex,
-        transparent: true,
-        opacity: 0.72,
-        depthWrite: false,
-      }),
-    [contactAoTex]
-  );
-
-  const crestBarMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: '#ffffff',
-        toneMapped: true,
-      }),
-    []
-  );
+    const steel = new THREE.MeshStandardMaterial({
+      color: '#1f2024',
+      roughness: 0.5,
+      metalness: 0.65,
+      envMapIntensity: 0.7,
+    });
+    const cupChrome = new THREE.MeshStandardMaterial({
+      color: '#5a5955',
+      roughness: 0.34,
+      metalness: 0.82,
+      envMapIntensity: 0.9,
+    });
+    const contactAo = new THREE.MeshBasicMaterial({
+      map: contactAoTex,
+      transparent: true,
+      opacity: 0.75,
+      depthWrite: false,
+    });
+    const crestBar = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const hitbox = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      colorWrite: false,
+    });
+    return { velvet, leather, armLeather, steel, cupChrome, contactAo, crestBar, hitbox };
+  }, [velvetPbr, leatherPbr, contactAoTex]);
 
   useEffect(() => {
     return () => {
       Object.values(geos).forEach((g) => g.dispose());
-      velvetMat.dispose();
-      leatherMat.dispose();
-      armLeatherMat.dispose();
-      steelMat.dispose();
-      chromeRingMat.dispose();
-      contactAoMat.dispose();
-      crestBarMat.dispose();
+      Object.values(mats).forEach((m) => m.dispose());
     };
-  }, [geos, velvetMat, leatherMat, armLeatherMat, steelMat, chromeRingMat, contactAoMat, crestBarMat]);
+  }, [geos, mats]);
 
-  // Refs for Woven Fabric group
   const vCushionRef = useRef<THREE.InstancedMesh>(null);
   const vBackRef = useRef<THREE.InstancedMesh>(null);
   const vHeadRef = useRef<THREE.InstancedMesh>(null);
-  // Refs for Worn Leather (VIP) group
   const lCushionRef = useRef<THREE.InstancedMesh>(null);
   const lBackRef = useRef<THREE.InstancedMesh>(null);
   const lHeadRef = useRef<THREE.InstancedMesh>(null);
-  // Shared hardware, contact AO & status crest refs (all seats)
   const pedRef = useRef<THREE.InstancedMesh>(null);
   const armLRef = useRef<THREE.InstancedMesh>(null);
   const armRRef = useRef<THREE.InstancedMesh>(null);
   const cupRef = useRef<THREE.InstancedMesh>(null);
   const aoRef = useRef<THREE.InstancedMesh>(null);
   const crestRef = useRef<THREE.InstancedMesh>(null);
+  const hitboxRef = useRef<THREE.InstancedMesh>(null);
 
-  useEffect(() => {
-    const dummy = new THREE.Object3D();
-    const localOffset = new THREE.Vector3();
-    const variedColor = new THREE.Color();
-    const headColor = new THREE.Color();
+  // Reusable scratch objects for zero-GC seat updates
+  const scratchDummy = useRef(new THREE.Object3D());
+  const scratchOffset = useRef(new THREE.Vector3());
+  const scratchColor = useRef(new THREE.Color());
+  const scratchHeadColor = useRef(new THREE.Color());
 
-    const populateUpholstery = (
-      groupSeats: SeatWithStatus[],
-      groupTransforms: ReturnType<typeof computeSeatTransform>[],
-      cMesh: THREE.InstancedMesh | null,
-      bMesh: THREE.InstancedMesh | null,
-      hMesh: THREE.InstancedMesh | null,
-      cGeo: THREE.BufferGeometry,
-      bGeo: THREE.BufferGeometry,
-      hGeo: THREE.BufferGeometry,
-      isVipGroup: boolean
-    ) => {
-      if (!cMesh || !bMesh || !hMesh || groupSeats.length === 0) return;
+  // O(1) update of a single seat's dynamic upholstery + crest indicator
+  const applySeatVisual = useRef(
+    (seat: SeatWithStatus, hoveredId: number | null, focusedId: number | null) => {
+      const meta = seatIndexMap.get(seat.id);
+      if (!meta) return;
+      const t = allTransforms[meta.allIdx];
+      const v = variationById.get(seat.id)!;
+      const dummy = scratchDummy.current;
+      const localOffset = scratchOffset.current;
+      const variedColor = scratchColor.current;
+      const headColor = scratchHeadColor.current;
 
-      const roughnessOffsets = new Float32Array(groupSeats.length);
+      const isVip = meta.isVip;
+      const isHovered = seat.id === hoveredId;
+      const isFocused = seat.id === focusedId;
+      const isMine = seat.status === 'mine';
+      const liftY = isMine ? 0.065 : isHovered ? 0.035 : 0;
+      const widthScale = isVip ? 1.15 : seat.seatType === 'accessible' ? 0.94 : 1.0;
+      const depthScale = isVip ? 1.1 : 1.0;
+      const backScale = isVip ? 1.12 : 1.0;
 
-      groupSeats.forEach((seat, i) => {
-        const t = groupTransforms[i];
-        const v = computeSeatVariation(seat.id);
-        const isHovered = seat.id === hoveredSeatId;
-        const isFocused = seat.id === focusedSeatId;
-        const isMine = seat.status === 'mine';
-        const liftY = isMine ? 0.065 : isHovered ? 0.035 : 0;
-        const widthScale = isVipGroup ? 1.15 : seat.seatType === 'accessible' ? 0.94 : 1.0;
-        const depthScale = isVipGroup ? 1.1 : 1.0;
-        const backScale = isVipGroup ? 1.12 : 1.0;
+      const baseColor = isVip
+        ? getLeatherColor(seat, isHovered, isFocused)
+        : getVelvetColor(seat, isHovered, isFocused);
 
-        const baseColor = isVipGroup
-          ? getLeatherColor(seat, isHovered, isFocused)
-          : getVelvetColor(seat, isHovered, isFocused);
+      const isSoldOrDisabled = seat.status === 'sold' || seat.status === 'disabled';
+      const jitterScale = isHovered || isFocused ? 0.35 : isSoldOrDisabled ? 0.4 : 1.0;
+      variedColor
+        .copy(baseColor)
+        .offsetHSL(v.hueJitter * jitterScale, v.satJitter * jitterScale, v.lightJitter * jitterScale);
+      headColor
+        .copy(variedColor)
+        .offsetHSL(0, isSoldOrDisabled ? 0 : 0.018, isSoldOrDisabled ? 0.005 : 0.045);
 
-        const isSoldOrDisabled = seat.status === 'sold' || seat.status === 'disabled';
+      const yaw = t.rotationY + v.yawJitter;
+      const sx = t.x + v.offsetX;
+      const sz = t.z + v.offsetZ;
 
-        // Apply subtle per-seat tonal variation (dampened slightly on active hover or dark sold seats)
-        const jitterScale = isHovered || isFocused ? 0.35 : isSoldOrDisabled ? 0.4 : 1.0;
-        variedColor
-          .copy(baseColor)
-          .offsetHSL(v.hueJitter * jitterScale, v.satJitter * jitterScale, v.lightJitter * jitterScale);
-        headColor.copy(variedColor).offsetHSL(0, isSoldOrDisabled ? 0 : 0.018, isSoldOrDisabled ? 0.005 : 0.045);
+      const cMesh = isVip ? lCushionRef.current : vCushionRef.current;
+      const bMesh = isVip ? lBackRef.current : vBackRef.current;
+      const hMesh = isVip ? lHeadRef.current : vHeadRef.current;
 
-        const yaw = t.rotationY + v.yawJitter;
-        const sx = t.x + v.offsetX;
-        const sz = t.z + v.offsetZ;
-
-        // Sold seats stay flatter/matter so available upholstery stands out naturally
-        roughnessOffsets[i] = v.roughnessOffset + (isSoldOrDisabled ? 0.22 : 0);
-
+      if (cMesh && bMesh && hMesh) {
         dummy.position.set(sx, t.y + 0.34 + liftY, sz);
         dummy.rotation.set(0.04 + v.cushionTiltJitter, yaw, 0);
         dummy.scale.set(widthScale, 1, depthScale);
         dummy.updateMatrix();
-        cMesh.setMatrixAt(i, dummy.matrix);
-        cMesh.setColorAt(i, variedColor);
+        cMesh.setMatrixAt(meta.groupIdx, dummy.matrix);
+        cMesh.setColorAt(meta.groupIdx, variedColor);
 
         localOffset.set(0, 0.32 * backScale, 0.25 * depthScale).applyAxisAngle(UP_AXIS, yaw);
         dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
         dummy.rotation.set(-0.2 + v.reclineJitter, yaw, 0);
         dummy.scale.set(widthScale, backScale, 1);
         dummy.updateMatrix();
-        bMesh.setMatrixAt(i, dummy.matrix);
-        bMesh.setColorAt(i, variedColor);
+        bMesh.setMatrixAt(meta.groupIdx, dummy.matrix);
+        bMesh.setColorAt(meta.groupIdx, variedColor);
 
         localOffset.set(0, 0.64 * backScale, 0.32 * depthScale).applyAxisAngle(UP_AXIS, yaw);
         dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
         dummy.rotation.set(-0.12 + v.reclineJitter * 0.7, yaw, 0);
-        dummy.scale.set(isVipGroup ? 1.16 : 1.0, isVipGroup ? 1.14 : 0.94, 1);
+        dummy.scale.set(isVip ? 1.16 : 1.0, isVip ? 1.14 : 0.94, 1);
         dummy.updateMatrix();
-        hMesh.setMatrixAt(i, dummy.matrix);
-        hMesh.setColorAt(i, headColor);
-      });
+        hMesh.setMatrixAt(meta.groupIdx, dummy.matrix);
+        hMesh.setColorAt(meta.groupIdx, headColor);
+      }
 
-      const attr = new THREE.InstancedBufferAttribute(roughnessOffsets, 1);
-      cGeo.setAttribute('aRoughnessOffset', attr);
-      bGeo.setAttribute('aRoughnessOffset', attr);
-      hGeo.setAttribute('aRoughnessOffset', attr);
-
-      cMesh.instanceMatrix.needsUpdate = true;
-      bMesh.instanceMatrix.needsUpdate = true;
-      hMesh.instanceMatrix.needsUpdate = true;
-      cMesh.computeBoundingBox();
-      bMesh.computeBoundingBox();
-      hMesh.computeBoundingBox();
-      cMesh.computeBoundingSphere();
-      bMesh.computeBoundingSphere();
-      hMesh.computeBoundingSphere();
-      if (cMesh.instanceColor) cMesh.instanceColor.needsUpdate = true;
-      if (bMesh.instanceColor) bMesh.instanceColor.needsUpdate = true;
-      if (hMesh.instanceColor) hMesh.instanceColor.needsUpdate = true;
-    };
-
-    populateUpholstery(
-      velvetSeats,
-      velvetTransforms,
-      vCushionRef.current,
-      vBackRef.current,
-      vHeadRef.current,
-      geos.vCushion,
-      geos.vBack,
-      geos.vHead,
-      false
-    );
-    populateUpholstery(
-      leatherSeats,
-      leatherTransforms,
-      lCushionRef.current,
-      lBackRef.current,
-      lHeadRef.current,
-      geos.lCushion,
-      geos.lBack,
-      geos.lHead,
-      true
-    );
-
-    // Populate shared pedestals, worn-leather armrests, cup-holder rings, contact AO, and crest indicators
-    if (pedRef.current && armLRef.current && armRRef.current && cupRef.current && aoRef.current && crestRef.current) {
-      const armRoughOffsets = new Float32Array(seats.length);
-      const armTint = new THREE.Color();
-
-      seats.forEach((seat, i) => {
-        const t = allTransforms[i];
-        const v = computeSeatVariation(seat.id);
-        const isVip = seat.seatType === 'vip';
-        const isMine = seat.status === 'mine';
-        const isHovered = seat.id === hoveredSeatId;
-        const isFocused = seat.id === focusedSeatId;
-        const liftY = isMine ? 0.065 : isHovered ? 0.035 : 0;
-        const widthScale = isVip ? 1.15 : seat.seatType === 'accessible' ? 0.94 : 1.0;
-        const depthScale = isVip ? 1.1 : 1.0;
-        const backScale = isVip ? 1.12 : 1.0;
-        const armOffset = 0.34 * widthScale;
-
-        const yaw = t.rotationY + v.yawJitter;
-        const sx = t.x + v.offsetX;
-        const sz = t.z + v.offsetZ;
-
-        armRoughOffsets[i] = v.roughnessOffset * 0.9;
-        armTint.copy(ARM_BASE_COLOR).offsetHSL(v.hueJitter * 0.6, v.satJitter * 0.4, v.lightJitter * 0.65);
-
-        dummy.position.set(sx, t.y + 0.21 + liftY * 0.3, sz + 0.02);
-        dummy.rotation.set(0, yaw, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        pedRef.current!.setMatrixAt(i, dummy.matrix);
-
-        localOffset.set(-armOffset, 0.13, 0.02).applyAxisAngle(UP_AXIS, yaw);
-        dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
-        dummy.rotation.set(0, yaw, 0);
-        dummy.scale.set(isVip ? 1.16 : 1, 1, depthScale);
-        dummy.updateMatrix();
-        armLRef.current!.setMatrixAt(i, dummy.matrix);
-        armLRef.current!.setColorAt(i, armTint);
-
-        localOffset.set(armOffset, 0.13, 0.02).applyAxisAngle(UP_AXIS, yaw);
-        dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
-        dummy.updateMatrix();
-        armRRef.current!.setMatrixAt(i, dummy.matrix);
-        armRRef.current!.setColorAt(i, armTint);
-
-        // Recessed cup-holder ring on front right armrest
-        localOffset.set(armOffset, 0.275, -0.18 * depthScale).applyAxisAngle(UP_AXIS, yaw);
-        dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
-        dummy.rotation.set(Math.PI / 2, 0, yaw);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        cupRef.current!.setMatrixAt(i, dummy.matrix);
-
-        // Soft ambient-occlusion contact shadow grounded directly onto the carpeted riser
-        dummy.position.set(sx, t.y + 0.106, sz + 0.04);
-        dummy.rotation.set(-Math.PI / 2, 0, yaw);
-        dummy.scale.set(widthScale, depthScale, 1);
-        dummy.updateMatrix();
-        aoRef.current!.setMatrixAt(i, dummy.matrix);
-
-        // Sleek recessed headrest-crest status indicator bar (instantly readable from rear & front angles)
+      if (crestRef.current) {
         localOffset
           .set(0, 0.64 * backScale + (isVip ? 0.125 : 0.105), 0.32 * depthScale + 0.015)
           .applyAxisAngle(UP_AXIS, yaw);
@@ -1040,66 +777,224 @@ function PhotorealisticSeats({
         dummy.rotation.set(-0.12 + v.reclineJitter * 0.7, yaw, 0);
         dummy.scale.set(isVip ? 1.14 : 1.0, 1, 1);
         dummy.updateMatrix();
-        crestRef.current!.setMatrixAt(i, dummy.matrix);
-        crestRef.current!.setColorAt(i, getCrestIndicatorColor(seat, isHovered, isFocused));
-      });
-
-      geos.arm.setAttribute('aRoughnessOffset', new THREE.InstancedBufferAttribute(armRoughOffsets, 1));
-
-      pedRef.current.instanceMatrix.needsUpdate = true;
-      armLRef.current.instanceMatrix.needsUpdate = true;
-      armRRef.current.instanceMatrix.needsUpdate = true;
-      cupRef.current.instanceMatrix.needsUpdate = true;
-      aoRef.current.instanceMatrix.needsUpdate = true;
-      crestRef.current.instanceMatrix.needsUpdate = true;
-      if (armLRef.current.instanceColor) armLRef.current.instanceColor.needsUpdate = true;
-      if (armRRef.current.instanceColor) armRRef.current.instanceColor.needsUpdate = true;
-      if (crestRef.current.instanceColor) crestRef.current.instanceColor.needsUpdate = true;
-      armLRef.current.computeBoundingBox();
-      armRRef.current.computeBoundingBox();
-      armLRef.current.computeBoundingSphere();
-      armRRef.current.computeBoundingSphere();
-    }
-  }, [
-    seats,
-    allTransforms,
-    velvetSeats,
-    velvetTransforms,
-    leatherSeats,
-    leatherTransforms,
-    geos,
-    hoveredSeatId,
-    focusedSeatId,
-  ]);
-
-  const makeHandlers = (list: SeatWithStatus[]) => ({
-    onPointerMove: (e: ThreeEvent<PointerEvent>) => {
-      e.stopPropagation();
-      if (e.instanceId === undefined) return;
-      const seat = list[e.instanceId];
-      if (!seat || seat.id === hoveredSeatId) return;
-      onSeatHover(seat);
-      const isSelectable = seat.status === 'available' || seat.status === 'mine';
-      document.body.style.cursor = isSelectable ? 'pointer' : 'not-allowed';
-    },
-    onPointerOut: () => {
-      if (hoveredSeatId !== null) onSeatHover(null);
-      document.body.style.cursor = 'auto';
-    },
-    onClick: (e: ThreeEvent<MouseEvent>) => {
-      e.stopPropagation();
-      if (e.delta > 6) return;
-      if (e.instanceId === undefined) return;
-      const seat = list[e.instanceId];
-      if (seat && (seat.status === 'available' || seat.status === 'mine')) {
-        onSeatSelect(seat);
+        crestRef.current.setMatrixAt(meta.allIdx, dummy.matrix);
+        crestRef.current.setColorAt(meta.allIdx, getCrestIndicatorColor(seat, isHovered, isFocused));
       }
-    },
-  });
+    }
+  );
 
-  const velvetHandlers = makeHandlers(velvetSeats);
-  const leatherHandlers = makeHandlers(leatherSeats);
-  const allHandlers = makeHandlers(seats);
+  // Keep closure fresh when layout/seats change
+  applySeatVisual.current = (seat, hoveredId, focusedId) => {
+    const meta = seatIndexMap.get(seat.id);
+    if (!meta) return;
+    const t = allTransforms[meta.allIdx];
+    const v = variationById.get(seat.id)!;
+    const dummy = scratchDummy.current;
+    const localOffset = scratchOffset.current;
+    const variedColor = scratchColor.current;
+    const headColor = scratchHeadColor.current;
+
+    const isVip = meta.isVip;
+    const isHovered = seat.id === hoveredId;
+    const isFocused = seat.id === focusedId;
+    const isMine = seat.status === 'mine';
+    const liftY = isMine ? 0.065 : isHovered ? 0.035 : 0;
+    const widthScale = isVip ? 1.15 : seat.seatType === 'accessible' ? 0.94 : 1.0;
+    const depthScale = isVip ? 1.1 : 1.0;
+    const backScale = isVip ? 1.12 : 1.0;
+
+    const baseColor = isVip
+      ? getLeatherColor(seat, isHovered, isFocused)
+      : getVelvetColor(seat, isHovered, isFocused);
+
+    const isSoldOrDisabled = seat.status === 'sold' || seat.status === 'disabled';
+    const jitterScale = isHovered || isFocused ? 0.35 : isSoldOrDisabled ? 0.4 : 1.0;
+    variedColor
+      .copy(baseColor)
+      .offsetHSL(v.hueJitter * jitterScale, v.satJitter * jitterScale, v.lightJitter * jitterScale);
+    headColor
+      .copy(variedColor)
+      .offsetHSL(0, isSoldOrDisabled ? 0 : 0.018, isSoldOrDisabled ? 0.005 : 0.045);
+
+    const yaw = t.rotationY + v.yawJitter;
+    const sx = t.x + v.offsetX;
+    const sz = t.z + v.offsetZ;
+
+    const cMesh = isVip ? lCushionRef.current : vCushionRef.current;
+    const bMesh = isVip ? lBackRef.current : vBackRef.current;
+    const hMesh = isVip ? lHeadRef.current : vHeadRef.current;
+
+    if (cMesh && bMesh && hMesh) {
+      dummy.position.set(sx, t.y + 0.34 + liftY, sz);
+      dummy.rotation.set(0.04 + v.cushionTiltJitter, yaw, 0);
+      dummy.scale.set(widthScale, 1, depthScale);
+      dummy.updateMatrix();
+      cMesh.setMatrixAt(meta.groupIdx, dummy.matrix);
+      cMesh.setColorAt(meta.groupIdx, variedColor);
+
+      localOffset.set(0, 0.32 * backScale, 0.25 * depthScale).applyAxisAngle(UP_AXIS, yaw);
+      dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
+      dummy.rotation.set(-0.2 + v.reclineJitter, yaw, 0);
+      dummy.scale.set(widthScale, backScale, 1);
+      dummy.updateMatrix();
+      bMesh.setMatrixAt(meta.groupIdx, dummy.matrix);
+      bMesh.setColorAt(meta.groupIdx, variedColor);
+
+      localOffset.set(0, 0.64 * backScale, 0.32 * depthScale).applyAxisAngle(UP_AXIS, yaw);
+      dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
+      dummy.rotation.set(-0.12 + v.reclineJitter * 0.7, yaw, 0);
+      dummy.scale.set(isVip ? 1.16 : 1.0, isVip ? 1.14 : 0.94, 1);
+      dummy.updateMatrix();
+      hMesh.setMatrixAt(meta.groupIdx, dummy.matrix);
+      hMesh.setColorAt(meta.groupIdx, headColor);
+    }
+
+    if (crestRef.current) {
+      localOffset
+        .set(0, 0.64 * backScale + (isVip ? 0.125 : 0.105), 0.32 * depthScale + 0.015)
+        .applyAxisAngle(UP_AXIS, yaw);
+      dummy.position.set(sx + localOffset.x, t.y + 0.34 + liftY + localOffset.y, sz + localOffset.z);
+      dummy.rotation.set(-0.12 + v.reclineJitter * 0.7, yaw, 0);
+      dummy.scale.set(isVip ? 1.14 : 1.0, 1, 1);
+      dummy.updateMatrix();
+      crestRef.current.setMatrixAt(meta.allIdx, dummy.matrix);
+      crestRef.current.setColorAt(meta.allIdx, getCrestIndicatorColor(seat, isHovered, isFocused));
+    }
+  };
+
+  const flushMeshes = (touchVelvet: boolean, touchLeather: boolean) => {
+    if (touchVelvet && vCushionRef.current && vBackRef.current && vHeadRef.current) {
+      vCushionRef.current.instanceMatrix.needsUpdate = true;
+      vBackRef.current.instanceMatrix.needsUpdate = true;
+      vHeadRef.current.instanceMatrix.needsUpdate = true;
+      if (vCushionRef.current.instanceColor) vCushionRef.current.instanceColor.needsUpdate = true;
+      if (vBackRef.current.instanceColor) vBackRef.current.instanceColor.needsUpdate = true;
+      if (vHeadRef.current.instanceColor) vHeadRef.current.instanceColor.needsUpdate = true;
+    }
+    if (touchLeather && lCushionRef.current && lBackRef.current && lHeadRef.current) {
+      lCushionRef.current.instanceMatrix.needsUpdate = true;
+      lBackRef.current.instanceMatrix.needsUpdate = true;
+      lHeadRef.current.instanceMatrix.needsUpdate = true;
+      if (lCushionRef.current.instanceColor) lCushionRef.current.instanceColor.needsUpdate = true;
+      if (lBackRef.current.instanceColor) lBackRef.current.instanceColor.needsUpdate = true;
+      if (lHeadRef.current.instanceColor) lHeadRef.current.instanceColor.needsUpdate = true;
+    }
+    if (crestRef.current) {
+      crestRef.current.instanceMatrix.needsUpdate = true;
+      if (crestRef.current.instanceColor) crestRef.current.instanceColor.needsUpdate = true;
+    }
+    invalidate();
+  };
+
+  // Static hardware, contact AO & hitbox collider setup (runs ONLY when hall/seats layout changes)
+  useEffect(() => {
+    if (!pedRef.current || !armLRef.current || !armRRef.current || !cupRef.current || !aoRef.current || !hitboxRef.current) return;
+    const dummy = scratchDummy.current;
+    const localOffset = scratchOffset.current;
+    const armTint = scratchColor.current;
+
+    seats.forEach((seat, i) => {
+      const t = allTransforms[i];
+      const v = variationById.get(seat.id)!;
+      const isVip = seat.seatType === 'vip';
+      const widthScale = isVip ? 1.15 : seat.seatType === 'accessible' ? 0.94 : 1.0;
+      const depthScale = isVip ? 1.1 : 1.0;
+      const armOffset = 0.34 * widthScale;
+
+      const yaw = t.rotationY + v.yawJitter;
+      const sx = t.x + v.offsetX;
+      const sz = t.z + v.offsetZ;
+
+      armTint.copy(ARM_BASE_COLOR).offsetHSL(v.hueJitter * 0.6, v.satJitter * 0.4, v.lightJitter * 0.65);
+
+      dummy.position.set(sx, t.y + 0.21, sz + 0.02);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      pedRef.current!.setMatrixAt(i, dummy.matrix);
+
+      localOffset.set(-armOffset, 0.13, 0.02).applyAxisAngle(UP_AXIS, yaw);
+      dummy.position.set(sx + localOffset.x, t.y + 0.34 + localOffset.y, sz + localOffset.z);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(isVip ? 1.16 : 1, 1, depthScale);
+      dummy.updateMatrix();
+      armLRef.current!.setMatrixAt(i, dummy.matrix);
+      armLRef.current!.setColorAt(i, armTint);
+
+      localOffset.set(armOffset, 0.13, 0.02).applyAxisAngle(UP_AXIS, yaw);
+      dummy.position.set(sx + localOffset.x, t.y + 0.34 + localOffset.y, sz + localOffset.z);
+      dummy.updateMatrix();
+      armRRef.current!.setMatrixAt(i, dummy.matrix);
+      armRRef.current!.setColorAt(i, armTint);
+
+      localOffset.set(armOffset, 0.275, -0.18 * depthScale).applyAxisAngle(UP_AXIS, yaw);
+      dummy.position.set(sx + localOffset.x, t.y + 0.34 + localOffset.y, sz + localOffset.z);
+      dummy.rotation.set(Math.PI / 2, 0, yaw);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      cupRef.current!.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(sx, t.y + 0.106, sz + 0.04);
+      dummy.rotation.set(-Math.PI / 2, 0, yaw);
+      dummy.scale.set(widthScale, depthScale, 1);
+      dummy.updateMatrix();
+      aoRef.current!.setMatrixAt(i, dummy.matrix);
+
+      // Single 12-triangle raycast collider box centered on seat
+      dummy.position.set(sx, t.y + 0.66, sz + 0.08);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(widthScale, 1, depthScale);
+      dummy.updateMatrix();
+      hitboxRef.current!.setMatrixAt(i, dummy.matrix);
+    });
+
+    pedRef.current.instanceMatrix.needsUpdate = true;
+    armLRef.current.instanceMatrix.needsUpdate = true;
+    armRRef.current.instanceMatrix.needsUpdate = true;
+    cupRef.current.instanceMatrix.needsUpdate = true;
+    aoRef.current.instanceMatrix.needsUpdate = true;
+    hitboxRef.current.instanceMatrix.needsUpdate = true;
+    hitboxRef.current.computeBoundingSphere();
+    if (armLRef.current.instanceColor) armLRef.current.instanceColor.needsUpdate = true;
+    if (armRRef.current.instanceColor) armRRef.current.instanceColor.needsUpdate = true;
+    invalidate();
+  }, [seats, allTransforms, variationById, invalidate]);
+
+  // Full upholstery populate ONLY when seats data or focusedSeatId changes (NOT on hover)
+  useEffect(() => {
+    for (const seat of seats) {
+      applySeatVisual.current(seat, hoveredIdRef.current, focusedSeatId);
+    }
+    flushMeshes(velvetSeats.length > 0, leatherSeats.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seats, allTransforms, focusedSeatId, velvetSeats.length, leatherSeats.length]);
+
+  const setHoveredFast = (nextSeat: SeatWithStatus | null) => {
+    const nextId = nextSeat?.id ?? null;
+    const prevId = hoveredIdRef.current;
+    if (nextId === prevId) return;
+
+    hoveredIdRef.current = nextId;
+    let touchVelvet = false;
+    let touchLeather = false;
+
+    if (prevId !== null) {
+      const prevSeat = seatById.get(prevId);
+      if (prevSeat) {
+        applySeatVisual.current(prevSeat, nextId, focusedSeatId);
+        if (prevSeat.seatType === 'vip') touchLeather = true;
+        else touchVelvet = true;
+      }
+    }
+    if (nextSeat) {
+      applySeatVisual.current(nextSeat, nextId, focusedSeatId);
+      if (nextSeat.seatType === 'vip') touchLeather = true;
+      else touchVelvet = true;
+    }
+
+    flushMeshes(touchVelvet, touchLeather);
+    onSeatHover(nextSeat);
+  };
 
   useEffect(() => {
     return () => {
@@ -1117,133 +1012,104 @@ function PhotorealisticSeats({
 
   return (
     <group>
-      {/* Grounded ambient-occlusion contact shadows under every seat (non-interactive) */}
+      {/* Invisible 12-triangle per-seat hitbox — ONLY raycasted mesh in the entire 3D auditorium */}
       <instancedMesh
-        ref={aoRef}
-        args={[geos.aoPlane, contactAoMat, seats.length]}
-        raycast={() => null}
+        ref={hitboxRef}
+        args={[geos.hitbox, mats.hitbox, seats.length]}
+        onPointerMove={(e: ThreeEvent<PointerEvent>) => {
+          e.stopPropagation();
+          if (isDraggingRef.current) return;
+          if (e.instanceId === undefined) return;
+          const seat = seats[e.instanceId];
+          if (!seat) return;
+          if (seat.id !== hoveredIdRef.current) {
+            setHoveredFast(seat);
+            const isSelectable = seat.status === 'available' || seat.status === 'mine';
+            document.body.style.cursor = isSelectable ? 'pointer' : 'not-allowed';
+          }
+        }}
+        onPointerOut={() => {
+          if (hoveredIdRef.current !== null) setHoveredFast(null);
+          document.body.style.cursor = 'auto';
+        }}
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation();
+          if (e.delta > 6) return;
+          if (e.instanceId === undefined) return;
+          const seat = seats[e.instanceId];
+          if (seat && (seat.status === 'available' || seat.status === 'mine')) {
+            onSeatSelect(seat);
+          }
+        }}
       />
 
-      {/* Woven Upholstery Standard & Accessible Seats */}
+      {/* Grounded contact AO shadows under every seat */}
+      <instancedMesh ref={aoRef} args={[geos.aoPlane, mats.contactAo, seats.length]} raycast={NOOP_RAYCAST} />
+
+      {/* Standard & Accessible Seats */}
       {velvetSeats.length > 0 && (
         <>
-          <instancedMesh
-            ref={vCushionRef}
-            args={[geos.vCushion, velvetMat, velvetSeats.length]}
-            castShadow
-            receiveShadow
-            {...velvetHandlers}
-          />
-          <instancedMesh
-            ref={vBackRef}
-            args={[geos.vBack, velvetMat, velvetSeats.length]}
-            castShadow
-            receiveShadow
-            {...velvetHandlers}
-          />
-          <instancedMesh
-            ref={vHeadRef}
-            args={[geos.vHead, velvetMat, velvetSeats.length]}
-            castShadow
-            receiveShadow
-            {...velvetHandlers}
-          />
+          <instancedMesh ref={vCushionRef} args={[geos.cushion, mats.velvet, velvetSeats.length]} raycast={NOOP_RAYCAST} />
+          <instancedMesh ref={vBackRef} args={[geos.back, mats.velvet, velvetSeats.length]} raycast={NOOP_RAYCAST} />
+          <instancedMesh ref={vHeadRef} args={[geos.head, mats.velvet, velvetSeats.length]} raycast={NOOP_RAYCAST} />
         </>
       )}
 
-      {/* Soft Worn Leather VIP Recliners */}
+      {/* VIP Leather Seats */}
       {leatherSeats.length > 0 && (
         <>
-          <instancedMesh
-            ref={lCushionRef}
-            args={[geos.lCushion, leatherMat, leatherSeats.length]}
-            castShadow
-            receiveShadow
-            {...leatherHandlers}
-          />
-          <instancedMesh
-            ref={lBackRef}
-            args={[geos.lBack, leatherMat, leatherSeats.length]}
-            castShadow
-            receiveShadow
-            {...leatherHandlers}
-          />
-          <instancedMesh
-            ref={lHeadRef}
-            args={[geos.lHead, leatherMat, leatherSeats.length]}
-            castShadow
-            receiveShadow
-            {...leatherHandlers}
-          />
+          <instancedMesh ref={lCushionRef} args={[geos.cushion, mats.leather, leatherSeats.length]} raycast={NOOP_RAYCAST} />
+          <instancedMesh ref={lBackRef} args={[geos.back, mats.leather, leatherSeats.length]} raycast={NOOP_RAYCAST} />
+          <instancedMesh ref={lHeadRef} args={[geos.head, mats.leather, leatherSeats.length]} raycast={NOOP_RAYCAST} />
         </>
       )}
 
-      {/* Hardware: steel pedestals, soft worn-leather armrests, cup-holder trim rings */}
-      <instancedMesh ref={pedRef} args={[geos.pedestal, steelMat, seats.length]} />
-      <instancedMesh
-        ref={armLRef}
-        args={[geos.arm, armLeatherMat, seats.length]}
-        castShadow
-        receiveShadow
-        {...allHandlers}
-      />
-      <instancedMesh
-        ref={armRRef}
-        args={[geos.arm, armLeatherMat, seats.length]}
-        castShadow
-        receiveShadow
-        {...allHandlers}
-      />
-      <instancedMesh ref={cupRef} args={[geos.cupRing, chromeRingMat, seats.length]} />
-      <instancedMesh
-        ref={crestRef}
-        args={[geos.crestBar, crestBarMat, seats.length]}
-        raycast={() => null}
-      />
+      {/* Pedestals, armrests, cup-holder trim rings & crest indicators */}
+      <instancedMesh ref={pedRef} args={[geos.pedestal, mats.steel, seats.length]} raycast={NOOP_RAYCAST} />
+      <instancedMesh ref={armLRef} args={[geos.arm, mats.armLeather, seats.length]} raycast={NOOP_RAYCAST} />
+      <instancedMesh ref={armRRef} args={[geos.arm, mats.armLeather, seats.length]} raycast={NOOP_RAYCAST} />
+      <instancedMesh ref={cupRef} args={[geos.cupRing, mats.cupChrome, seats.length]} raycast={NOOP_RAYCAST} />
+      <instancedMesh ref={crestRef} args={[geos.crestBar, mats.crestBar, seats.length]} raycast={NOOP_RAYCAST} />
 
-      {/* Subtle emerald floor halo under buyer's chosen seats */}
+      {/* Emerald floor halo under buyer's chosen seats */}
       {selectedTransforms.map(({ seat, transform }) => (
         <mesh
           key={`halo-${seat.id}`}
           position={[transform.x, transform.y + 0.125, transform.z]}
           rotation={[-Math.PI / 2, 0, transform.rotationY]}
-          raycast={() => null}
+          raycast={NOOP_RAYCAST}
         >
-          <ringGeometry args={[0.37, 0.48, 28]} />
-          <meshBasicMaterial color="#3de094" transparent opacity={0.82} side={THREE.DoubleSide} />
+          <ringGeometry args={[0.37, 0.48, 24]} />
+          <meshBasicMaterial color="#3be092" transparent opacity={0.88} side={THREE.DoubleSide} />
         </mesh>
       ))}
     </group>
   );
 }
 
-/**
- * Bounded interior cinema camera rig (unchanged layout, angles, and interaction):
- * - Always stays strictly INSIDE the auditorium (never exposes the outside box)
- * - 3 curated auditorium angles (Vista de sala / Vista alta / Desde frente)
- * - Clicking any seat performs a smooth cubic flight down into eye-level 360° Seat POV
- */
 function BoundedCinemaCamera({
   layout,
   rowsCount,
   colsCount,
   viewAngle,
   focusedSeat,
+  isDraggingRef,
 }: {
   layout: HallLayoutConfig;
   rowsCount: number;
   colsCount: number;
   viewAngle: CinemaViewAngle;
   focusedSeat: SeatWithStatus | null;
+  isDraggingRef: React.MutableRefObject<boolean>;
 }) {
-  const { camera, gl } = useThree();
+  const { camera, gl, invalidate } = useThree();
 
   const totalWidth = computeHallTotalWidth(layout, colsCount);
   const innerHalfW = totalWidth / 2 + 3.6;
   const depthZ = (rowsCount - 1) * layout.rowSpacing;
   const backZ = depthZ + 6.8;
   const maxY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxY + 8.2;
+  const ceilingY = maxY + 12.5;
   const screenCenterY = 1.1 + layout.screenHeight / 2;
 
   const flightStartPos = useRef(new THREE.Vector3(0, maxY + 3.4, backZ - 0.8));
@@ -1257,6 +1123,11 @@ function BoundedCinemaCamera({
   const yawOffsetRef = useRef(0);
   const pitchOffsetRef = useRef(0);
   const panOffsetRef = useRef(0);
+
+  const scratchBaseDir = useRef(new THREE.Vector3());
+  const scratchLookDir = useRef(new THREE.Vector3());
+  const scratchTargetPos = useRef(new THREE.Vector3());
+  const scratchLookTarget = useRef(new THREE.Vector3());
 
   useEffect(() => {
     yawOffsetRef.current = 0;
@@ -1275,13 +1146,14 @@ function BoundedCinemaCamera({
       nextPos.set(t.x, t.y + 1.24, t.z - 0.06);
       nextTarget.set(0, screenCenterY, layout.screenDistanceZ);
     } else if (viewAngle === 'elevated') {
-      nextPos.set(0, ceilingY - 0.45, backZ - 0.9);
-      nextTarget.set(0, maxY * 0.25, depthZ * 0.48);
+      // High bird's-eye overhead perspective well below ceiling soffits
+      nextPos.set(0, ceilingY - 1.2, depthZ + 2.2);
+      nextTarget.set(0, maxY * 0.32, depthZ * 0.42);
     } else if (viewAngle === 'front') {
       nextPos.set(0, 4.2, layout.screenDistanceZ + 1.4);
       nextTarget.set(0, maxY * 0.48 + 0.5, depthZ * 0.54);
     } else {
-      nextPos.set(0, ceilingY - 0.65, backZ - 0.65);
+      nextPos.set(0, maxY + 7.2, backZ - 0.65);
       nextTarget.set(0, maxY * 0.34 + 0.35, depthZ * 0.32);
     }
 
@@ -1295,6 +1167,7 @@ function BoundedCinemaCamera({
       flightStartTarget.current.copy(nextTarget);
       flightEndTarget.current.copy(nextTarget);
       flightProgress.current = 1;
+      invalidate();
       return;
     }
 
@@ -1303,24 +1176,28 @@ function BoundedCinemaCamera({
     flightEndPos.current.copy(nextPos);
     flightEndTarget.current.copy(nextTarget);
     flightProgress.current = 0;
-  }, [focusedSeat, viewAngle, layout, colsCount, depthZ, backZ, maxY, ceilingY, screenCenterY, camera]);
+    invalidate();
+  }, [focusedSeat, viewAngle, layout, colsCount, depthZ, backZ, maxY, ceilingY, screenCenterY, camera, invalidate]);
 
   useEffect(() => {
     const dom = gl.domElement;
-    let dragging = false;
+    let pointerDown = false;
     let lastX = 0;
     let lastY = 0;
 
     const onDown = (e: PointerEvent) => {
-      dragging = true;
+      pointerDown = true;
       lastX = e.clientX;
       lastY = e.clientY;
     };
 
     const onMove = (e: PointerEvent) => {
-      if (!dragging) return;
+      if (!pointerDown) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
+      if (!isDraggingRef.current && Math.hypot(dx, dy) > 3) {
+        isDraggingRef.current = true;
+      }
       lastX = e.clientX;
       lastY = e.clientY;
 
@@ -1343,10 +1220,12 @@ function BoundedCinemaCamera({
           1.4
         );
       }
+      invalidate();
     };
 
     const onUp = () => {
-      dragging = false;
+      pointerDown = false;
+      isDraggingRef.current = false;
     };
 
     dom.addEventListener('pointerdown', onDown);
@@ -1357,208 +1236,156 @@ function BoundedCinemaCamera({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
-  }, [focusedSeat, gl, innerHalfW]);
+  }, [focusedSeat, gl, innerHalfW, invalidate, isDraggingRef]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
 
     if (flightProgress.current < 1) {
-      flightProgress.current = Math.min(1, flightProgress.current + dt / 0.85);
+      flightProgress.current = Math.min(1, flightProgress.current + dt / 0.72);
       const p = flightProgress.current;
       const eased = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 
       camera.position.lerpVectors(flightStartPos.current, flightEndPos.current, eased);
       currentTarget.current.lerpVectors(flightStartTarget.current, flightEndTarget.current, eased);
       camera.lookAt(currentTarget.current);
+      invalidate();
       return;
     }
 
     if (focusedSeat) {
-      const baseDir = flightEndTarget.current.clone().sub(flightEndPos.current).normalize();
+      const baseDir = scratchBaseDir.current
+        .copy(flightEndTarget.current)
+        .sub(flightEndPos.current)
+        .normalize();
       const baseYaw = Math.atan2(baseDir.x, baseDir.z);
       const basePitch = Math.asin(THREE.MathUtils.clamp(baseDir.y, -0.95, 0.95));
       const yaw = baseYaw + yawOffsetRef.current;
       const pitch = THREE.MathUtils.clamp(basePitch + pitchOffsetRef.current, -0.95, 1.1);
 
-      const lookDir = new THREE.Vector3(
+      scratchLookDir.current.set(
         Math.cos(pitch) * Math.sin(yaw),
         Math.sin(pitch),
         Math.cos(pitch) * Math.cos(yaw)
       );
-      currentTarget.current.copy(flightEndPos.current).add(lookDir.multiplyScalar(12));
+      currentTarget.current.copy(flightEndPos.current).addScaledVector(scratchLookDir.current, 12);
       camera.position.copy(flightEndPos.current);
       camera.lookAt(currentTarget.current);
     } else {
-      const targetPos = new THREE.Vector3(
+      scratchTargetPos.current.set(
         THREE.MathUtils.clamp(flightEndPos.current.x + panOffsetRef.current, -(innerHalfW - 1.0), innerHalfW - 1.0),
         flightEndPos.current.y,
         flightEndPos.current.z
       );
-      const lookTarget = new THREE.Vector3(
+      scratchLookTarget.current.set(
         flightEndTarget.current.x + panOffsetRef.current * 0.45,
         flightEndTarget.current.y + pitchOffsetRef.current,
         flightEndTarget.current.z
       );
-      camera.position.lerp(targetPos, Math.min(1, dt * 7));
-      currentTarget.current.lerp(lookTarget, Math.min(1, dt * 7));
-      camera.lookAt(currentTarget.current);
+      const posDistSq = camera.position.distanceToSquared(scratchTargetPos.current);
+      const targetDistSq = currentTarget.current.distanceToSquared(scratchLookTarget.current);
+      if (posDistSq > 1e-5 || targetDistSq > 1e-5) {
+        const factor = Math.min(1, dt * 10);
+        camera.position.lerp(scratchTargetPos.current, factor);
+        currentTarget.current.lerp(scratchLookTarget.current, factor);
+        camera.lookAt(currentTarget.current);
+        invalidate();
+      }
     }
   });
 
   return null;
 }
 
-/**
- * Shared architectural PBR materials & photographic post-processing inside Canvas context.
- */
 function CinemaWorld({
   layout,
   rowsCount,
   colsCount,
-  movieTitle,
   seats,
   viewAngle,
   focusedSeat,
-  hoveredSeatId,
   onSeatHover,
   onSeatSelect,
 }: {
   layout: HallLayoutConfig;
   rowsCount: number;
   colsCount: number;
-  movieTitle: string;
   seats: SeatWithStatus[];
   viewAngle: CinemaViewAngle;
   focusedSeat: SeatWithStatus | null;
-  hoveredSeatId: number | null;
   onSeatHover: (seat: SeatWithStatus | null) => void;
   onSeatSelect: (seat: SeatWithStatus) => void;
 }) {
+  const isDraggingRef = useRef(false);
   const carpetPbr = useMemo(() => createCinemaCarpetPbr(), []);
-  const feltPbr = useMemo(() => createAcousticFeltPbr(), []);
 
-  const carpetMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        map: carpetPbr.map,
-        normalMap: carpetPbr.normalMap,
-        normalScale: new THREE.Vector2(0.95, 0.95),
-        roughnessMap: carpetPbr.roughnessMap,
-        roughness: 0.96,
-        metalness: 0.01,
-      }),
-    [carpetPbr]
-  );
-
-  const feltMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        map: feltPbr.map,
-        normalMap: feltPbr.normalMap,
-        normalScale: new THREE.Vector2(0.75, 0.75),
-        roughnessMap: feltPbr.roughnessMap,
-        roughness: 0.97,
-        metalness: 0.0,
-      }),
-    [feltPbr]
-  );
+  const { carpetMat, feltMat } = useMemo(() => {
+    const carpet = new THREE.MeshLambertMaterial({ color: '#ffffff', map: carpetPbr.map });
+    const felt = new THREE.MeshLambertMaterial({ color: '#151512' });
+    return { carpetMat: carpet, feltMat: felt };
+  }, [carpetPbr]);
 
   useEffect(() => {
     return () => {
       carpetMat.dispose();
       feltMat.dispose();
       carpetPbr.dispose();
-      feltPbr.dispose();
     };
-  }, [carpetMat, feltMat, carpetPbr, feltPbr]);
+  }, [carpetMat, feltMat, carpetPbr]);
 
   const depthZ = (rowsCount - 1) * layout.rowSpacing;
   const maxStepY = (rowsCount - 1) * layout.rowElevationStep;
-  const ceilingY = maxStepY + 8.2;
+  const ceilingY = maxStepY + 12.5;
   const screenCenterY = 1.1 + layout.screenHeight / 2;
-
-  // Dynamic focus target for subtle optical Depth of Field so active subject stays razor-sharp
-  const dofTarget = useMemo<[number, number, number]>(() => {
-    if (focusedSeat) {
-      return [0, screenCenterY, layout.screenDistanceZ];
-    }
-    if (viewAngle === 'front') {
-      return [0, maxStepY * 0.45 + 0.5, depthZ * 0.48];
-    }
-    return [0, maxStepY * 0.35 + 0.4, depthZ * 0.42];
-  }, [focusedSeat, viewAngle, screenCenterY, layout.screenDistanceZ, maxStepY, depthZ]);
 
   return (
     <>
-      <color attach="background" args={['#090a0e']} />
-      <fogExp2 attach="fog" args={['#0a0b10', 0.014]} />
+      <color attach="background" args={['#0d0d0b']} />
+      <fogExp2 attach="fog" args={['#0e0e0c', 0.013]} />
 
-      {/* Calibrated Offline Cinema IBL: screen reflection dominates leather & fabric specular highlights */}
-      <Environment resolution={256} frames={1}>
+      {/* Tiny 64px static baked IBL (rendered once in <3ms) so leather & woven fabric have authentic soft reflections instead of plastic sheen */}
+      <Environment resolution={64} frames={1}>
         <Lightformer
           form="rect"
-          intensity={2.9}
-          color="#dce6f7"
+          intensity={2.4}
+          color="#ebe5da"
           scale={[17, 7.5, 1]}
           position={[0, 4, -10]}
         />
         <Lightformer
           form="rect"
-          intensity={0.28}
-          color="#edd2a6"
-          scale={[18, 12, 1]}
-          position={[0, 12, 2]}
-          rotation={[Math.PI / 2, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={0.42}
-          color="#e3b172"
+          intensity={0.35}
+          color="#deaa6c"
           scale={[14, 3, 1]}
           position={[-12, 3.6, 2]}
           rotation={[0, Math.PI / 2, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={0.42}
-          color="#e3b172"
+          intensity={0.35}
+          color="#deaa6c"
           scale={[14, 3, 1]}
           position={[12, 3.6, 2]}
           rotation={[0, -Math.PI / 2, 0]}
         />
       </Environment>
 
-      {/* Very low ambient fill so screen bounce and soft shadows shape the cinema space */}
-      <ambientLight intensity={0.055} color="#a9b7cf" />
-      <hemisphereLight args={['#b8c7e0', '#0f1016', 0.095]} />
+      {/* Clean analytic cinema lighting (zero PCF shadows) */}
+      <ambientLight intensity={0.14} color="#d6d0c4" />
+      <hemisphereLight args={['#ebe5d8', '#141310', 0.24]} />
 
-      {/* Primary screen-direction soft shadow-casting bounce light across all seating rows */}
       <directionalLight
         position={[0.6, screenCenterY + 3.4, layout.screenDistanceZ + 2.2]}
-        intensity={0.72}
-        color="#d0ddf2"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-near={1}
-        shadow-camera-far={38}
-        shadow-camera-left={-14}
-        shadow-camera-right={14}
-        shadow-camera-top={14}
-        shadow-camera-bottom={-14}
-        shadow-radius={4.5}
-        shadow-bias={-0.0003}
-        shadow-normalBias={0.03}
+        intensity={0.9}
+        color="#f2ece0"
+      />
+      <directionalLight
+        position={[3.2, ceilingY - 0.6, depthZ * 0.65]}
+        intensity={0.42}
+        color="#e8d3b5"
       />
 
-      {/* Restrained overhead architectural fill preserving shadow detail on seat backs without washing out contrast */}
-      <directionalLight position={[3.2, ceilingY - 0.6, depthZ * 0.65]} intensity={0.36} color="#ebd6b6" />
-
-      <CinemaScreenAndBeams
-        layout={layout}
-        movieTitle={movieTitle}
-        feltMat={feltMat}
-        carpetMat={carpetMat}
-      />
+      <CinemaScreenAndBeams layout={layout} feltMat={feltMat} carpetMat={carpetMat} />
       <RealisticHallInterior
         layout={layout}
         rowsCount={rowsCount}
@@ -1571,7 +1398,7 @@ function CinemaWorld({
         colsCount={colsCount}
         seats={seats}
         focusedSeatId={focusedSeat?.id ?? null}
-        hoveredSeatId={hoveredSeatId}
+        isDraggingRef={isDraggingRef}
         onSeatHover={onSeatHover}
         onSeatSelect={onSeatSelect}
       />
@@ -1581,36 +1408,16 @@ function CinemaWorld({
         colsCount={colsCount}
         viewAngle={viewAngle}
         focusedSeat={focusedSeat}
+        isDraggingRef={isDraggingRef}
       />
-
-      {/* Photographic camera finishing: subtle DoF, restrained light bloom, vignette, fine film grain & ACES Filmic */}
-      <EffectComposer multisampling={2} frameBufferType={THREE.HalfFloatType}>
-        <DepthOfField
-          target={dofTarget}
-          worldFocusRange={focusedSeat ? 24 : 22}
-          bokehScale={focusedSeat ? 0.75 : 0.92}
-          resolutionScale={0.5}
-        />
-        <Bloom
-          mipmapBlur
-          luminanceThreshold={0.86}
-          luminanceSmoothing={0.28}
-          intensity={0.26}
-          radius={0.58}
-        />
-        <Vignette eskil={false} offset={0.28} darkness={0.44} />
-        <Noise opacity={0.026} blendFunction={BlendFunction.SOFT_LIGHT} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      </EffectComposer>
     </>
   );
 }
 
-export function TheaterScene3D({
+export const TheaterScene3D = memo(function TheaterScene3D({
   layout,
   rowsCount,
   colsCount,
-  movieTitle,
   seats,
   viewAngle,
   focusedSeatId,
@@ -1618,25 +1425,30 @@ export function TheaterScene3D({
   onSeatSelect,
   onContextLost,
 }: TheaterScene3DProps) {
-  const [hoveredSeatId, setHoveredSeatId] = useState<number | null>(null);
-
   const focusedSeat = useMemo(
     () => (focusedSeatId ? seats.find((s) => s.id === focusedSeatId) ?? null : null),
     [focusedSeatId, seats]
   );
 
+  // Trigger render on mount/resize automatically; frameloop="demand" eliminates idle GPU burn
+  const [ready, setReady] = useState(false);
+  void ready;
+
   return (
     <Canvas
-      shadows
-      dpr={[1, 2]}
-      camera={{ fov: 60, near: 0.1, far: 85 }}
+      frameloop="demand"
+      dpr={1}
+      camera={{ fov: 60, near: 0.2, far: 80 }}
       gl={{
-        antialias: false,
+        antialias: true,
         powerPreference: 'high-performance',
-        toneMapping: THREE.NoToneMapping,
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.05,
       }}
       style={{ width: '100%', height: '100%', display: 'block' }}
-      onCreated={({ gl }) => {
+      onCreated={({ gl, invalidate }) => {
+        setReady(true);
+        invalidate();
         gl.domElement.addEventListener(
           'webglcontextlost',
           (e) => {
@@ -1651,17 +1463,12 @@ export function TheaterScene3D({
         layout={layout}
         rowsCount={rowsCount}
         colsCount={colsCount}
-        movieTitle={movieTitle}
         seats={seats}
         viewAngle={viewAngle}
         focusedSeat={focusedSeat}
-        hoveredSeatId={hoveredSeatId}
-        onSeatHover={(seat) => {
-          setHoveredSeatId(seat?.id ?? null);
-          onSeatHover(seat);
-        }}
+        onSeatHover={onSeatHover}
         onSeatSelect={onSeatSelect}
       />
     </Canvas>
   );
-}
+});

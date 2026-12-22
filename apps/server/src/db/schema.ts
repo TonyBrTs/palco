@@ -12,6 +12,7 @@ export function initializeSchema(db: DatabaseSync): void {
       duration_minutes INTEGER NOT NULL,
       language TEXT NOT NULL,
       poster_key TEXT NOT NULL,
+      ink_color TEXT NOT NULL DEFAULT '#2340C8',
       release_year INTEGER NOT NULL
     );
 
@@ -90,4 +91,22 @@ export function initializeSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_seat_holds_session ON seat_holds(showtime_id, session_id);
     CREATE INDEX IF NOT EXISTS idx_reservation_seats_showtime ON reservation_seats(showtime_id);
   `);
+
+  // Idempotent migration for existing SQLite databases created before ink_color existed
+  const movieColumns = db.prepare('PRAGMA table_info(movies)').all() as Array<{ name: string }>;
+  const hasInkColor = movieColumns.some((col) => col.name === 'ink_color');
+  if (!hasInkColor) {
+    db.exec(`ALTER TABLE movies ADD COLUMN ink_color TEXT NOT NULL DEFAULT '#2340C8'`);
+    const backfillInks: Array<[string, string]> = [
+      ['#2340C8', 'noche-de-proyeccion'],
+      ['#B3261E', 'horizonte-de-sal'],
+      ['#0F6B4F', 'la-ultima-estacion'],
+      ['#5B2A86', 'ecos-del-pacifico'],
+      ['#0B5C73', 'mecanica-del-silencio'],
+    ];
+    const updateInk = db.prepare('UPDATE movies SET ink_color = ? WHERE slug = ?');
+    for (const [ink, slug] of backfillInks) {
+      updateInk.run(ink, slug);
+    }
+  }
 }

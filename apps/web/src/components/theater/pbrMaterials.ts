@@ -28,7 +28,7 @@ function configureTexture(
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 4;
+  tex.anisotropy = 2;
   if (isColor) {
     tex.colorSpace = THREE.SRGBColorSpace;
   }
@@ -94,7 +94,7 @@ function buildNormalCanvasFromHeight(
  * Diagonal twill micro-weave, subtle upholstery tension folds, and stitched vertical seams.
  */
 export function createVelvetFabricPbr(): PbrMaterialMaps {
-  const size = 512;
+  const size = 256;
   const rng = mulberry32(104729);
   const height = new Float32Array(size * size);
 
@@ -176,7 +176,7 @@ export function createVelvetFabricPbr(): PbrMaterialMaps {
  * Organic leather grain + gentle worn patina along high points + stitched seams for VIP seats and armrests.
  */
 export function createWornLeatherPbr(): PbrMaterialMaps {
-  const size = 512;
+  const size = 256;
   const rng = mulberry32(48271);
 
   // Paint organic pebble heightmap on a temporary canvas, then extract Float32Array for Sobel normals
@@ -217,7 +217,7 @@ export function createWornLeatherPbr(): PbrMaterialMaps {
   }
 
   // Fine organic leather grain cells
-  for (let i = 0; i < 7200; i++) {
+  for (let i = 0; i < 2200; i++) {
     const x = rng() * size;
     const y = rng() * size;
     const rad = 1.4 + rng() * 2.5;
@@ -297,7 +297,7 @@ export function createWornLeatherPbr(): PbrMaterialMaps {
  * 3. Dark Architectural Looped Cinema Carpet (retaining shadow detail, never flat black).
  */
 export function createCinemaCarpetPbr(): PbrMaterialMaps {
-  const size = 512;
+  const size = 256;
   const rng = mulberry32(99173);
   const height = new Float32Array(size * size);
 
@@ -320,11 +320,11 @@ export function createCinemaCarpetPbr(): PbrMaterialMaps {
 
       height[i] = Math.max(0, Math.min(1, 0.5 + (rib - 0.5) * 0.22 + (tuft - 0.5) * 0.2 + noise));
 
-      // Deep charcoal-slate carpet preserving dark detail (#14151b..#242731)
+      // Deep Carbon Black architectural carpet preserving warm shadow detail (#141412..#262521)
       const base = Math.max(17, Math.min(44, Math.round(25 + (rib - 0.5) * 6 + (tuft - 0.5) * 5 + noise * 12)));
-      cImg.data[idx] = base;
-      cImg.data[idx + 1] = base + 1;
-      cImg.data[idx + 2] = base + 4;
+      cImg.data[idx] = base + 1;
+      cImg.data[idx + 1] = base;
+      cImg.data[idx + 2] = Math.max(13, base - 2);
       cImg.data[idx + 3] = 255;
 
       const rough = Math.max(220, Math.min(252, Math.round(238 + noise * 18)));
@@ -359,7 +359,7 @@ export function createCinemaCarpetPbr(): PbrMaterialMaps {
  * 4. Smoked Dark Walnut Wood PBR maps for vertical acoustic wall slats.
  */
 export function createAcousticWoodPbr(): PbrMaterialMaps {
-  const size = 512;
+  const size = 256;
   const rng = mulberry32(7331);
   const height = new Float32Array(size * size);
 
@@ -448,9 +448,9 @@ export function createAcousticFeltPbr(): PbrMaterialMaps {
     height[i] = Math.max(0, Math.min(1, 0.5 + n));
 
     const v = Math.max(15, Math.min(34, Math.round(22 + n * 14)));
-    cImg.data[idx] = v;
-    cImg.data[idx + 1] = v + 1;
-    cImg.data[idx + 2] = v + 4;
+    cImg.data[idx] = v + 1;
+    cImg.data[idx + 1] = v;
+    cImg.data[idx + 2] = Math.max(12, v - 2);
     cImg.data[idx + 3] = 255;
 
     const rough = Math.max(226, Math.min(254, Math.round(242 + n * 16)));

@@ -10,11 +10,11 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
   neutral: 'bg-[var(--surface-2)] text-[var(--text-primary)] border-[var(--border-strong)]',
-  gold: 'bg-[var(--accent-gold-muted)] text-[var(--accent-gold)] border-[var(--accent-gold-border)]',
-  success: 'bg-[var(--status-ok-bg)] text-[#8ee3b6] border-[var(--status-ok-border)]',
-  danger: 'bg-[var(--status-error-bg)] text-[#f6bec1] border-[var(--status-error-border)]',
-  info: 'bg-[var(--status-info-bg)] text-[#9fc7f0] border-[var(--status-info-border)]',
-  warning: 'bg-[var(--status-warning-bg)] text-[#f0cf8c] border-[var(--status-warning-border)]',
+  gold: 'bg-[var(--marquesina)] text-[var(--tinta)] border-[var(--tinta)]',
+  success: 'bg-[var(--status-ok-bg)] text-[var(--status-ok)] border-[var(--status-ok-border)]',
+  danger: 'bg-[var(--status-error-bg)] text-[var(--status-error)] border-[var(--status-error-border)]',
+  info: 'bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]',
+  warning: 'bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]',
 };
 
 export function Badge({
@@ -26,8 +26,8 @@ export function Badge({
 }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-semibold leading-none ${
-        mono ? 'font-mono-tabular' : ''
+      className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[14px] font-bold leading-tight ${
+        mono ? 'font-tabular' : ''
       } ${VARIANT_CLASSES[variant]} ${className}`}
       {...rest}
     >

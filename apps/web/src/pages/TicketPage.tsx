@@ -154,7 +154,7 @@ export function TicketPage() {
             </div>
 
             {unlockError && (
-              <p role="alert" className="rounded-lg border border-[#6b3135] bg-[var(--status-error-bg)] px-3 py-2 text-xs text-[#f5c2c4]">
+              <p role="alert" className="rounded-[2px] border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-sm text-[var(--status-error)]">
                 {unlockError}
               </p>
             )}
@@ -179,7 +179,7 @@ export function TicketPage() {
         <div className="mx-auto max-w-3xl space-y-6">
           <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-md border border-[#254d38] bg-[var(--status-ok-bg)] px-3 py-1 text-xs font-medium text-[#9ae0bb]">
+              <span className="inline-flex items-center gap-2 rounded-[2px] border border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] px-3 py-1 text-sm font-bold text-[var(--status-ok)]">
                 Compra confirmada
               </span>
               <h1 className="mt-2 font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">
@@ -204,7 +204,7 @@ export function TicketPage() {
 
           {/* Printable Ticket Pass */}
           <article className="ticket-print-card overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[#141418] px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-strong)] bg-[var(--surface-2)] px-6 py-4">
               <span className="font-display text-xl font-semibold tracking-[0.08em] text-[var(--text-primary)]">
                 PALCO
               </span>
@@ -306,7 +306,7 @@ export function TicketPage() {
               </div>
 
               {/* Scannable Signed QR */}
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[#141418] p-4 text-center">
+              <div className="flex flex-col items-center justify-center rounded-[2px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] p-4 text-center">
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}

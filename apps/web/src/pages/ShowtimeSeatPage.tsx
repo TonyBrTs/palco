@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   MAX_SEATS_PER_ORDER,
@@ -13,6 +13,7 @@ import { HoldTimerBanner } from '../components/theater/HoldTimerBanner.js';
 import { SeatMap2D } from '../components/theater/SeatMap2D.js';
 import { TheaterCanvasWrapper } from '../components/theater/TheaterCanvasWrapper.js';
 import type { CinemaViewAngle } from '../components/theater/TheaterScene3D.js';
+import { SectionLabel } from '../components/ui/index.js';
 import { ApiError, api } from '../lib/api.js';
 import { formatCostaRicaDateLong, formatCostaRicaTime } from '../lib/session.js';
 import { useShowtimeSocket } from '../lib/useShowtimeSocket.js';
@@ -223,11 +224,18 @@ export function ShowtimeSeatPage() {
     void loadShowtime();
   }, [loadShowtime]);
 
-  const handleSeatSelect3D = (seat: SeatWithStatus) => {
+  const toggleSeatHoldRef = useRef(handleToggleSeatHold);
+  toggleSeatHoldRef.current = handleToggleSeatHold;
+
+  const handleSeatHover3D = useCallback((seat: SeatWithStatus | null) => {
+    setHoveredSeatId(seat?.id ?? null);
+  }, []);
+
+  const handleSeatSelect3D = useCallback((seat: SeatWithStatus) => {
     if (seat.status === 'available' || seat.status === 'mine') {
-      void handleToggleSeatHold(seat);
+      void toggleSeatHoldRef.current(seat);
     }
-  };
+  }, []);
 
   const handleStepRowSeat = (delta: -1 | 1) => {
     if (!data || !focusedSeat) return;
@@ -243,7 +251,7 @@ export function ShowtimeSeatPage() {
 
   if (loading) {
     return (
-      <Layout>
+      <Layout theme="sala">
         <LoadingState message="Preparando la sala 3D y disponibilidad en vivo..." />
       </Layout>
     );
@@ -251,7 +259,7 @@ export function ShowtimeSeatPage() {
 
   if (error || !data) {
     return (
-      <Layout>
+      <Layout theme="sala">
         <ErrorState
           title="No encontramos esta función"
           message={error ?? 'No pudimos cargar la función.'}
@@ -264,20 +272,22 @@ export function ShowtimeSeatPage() {
 
   if (viewMode === '3d') {
     return (
-      <div className="relative h-screen w-full overflow-hidden bg-[#08090d] text-[var(--text-primary)] select-none">
+      <div className="theme-sala relative h-screen w-full overflow-hidden bg-[var(--carbon)] text-[var(--paper)] select-none">
         <TheaterCanvasWrapper
           layout={data.hall.layout}
           rowsCount={data.hall.rowsCount}
           colsCount={data.hall.colsCount}
           hallName={data.hall.name}
           movieTitle={data.movie.title}
+          posterKey={data.movie.posterKey}
+          showtimeFormat={data.showtime.format}
           seats={data.seats}
           viewAngle={viewAngle}
           focusedSeatId={focusedSeatId}
-          onSeatHover={(seat) => setHoveredSeatId(seat?.id ?? null)}
+          onSeatHover={handleSeatHover3D}
           onSeatSelect={handleSeatSelect3D}
           fallback2D={
-            <div className="h-full overflow-y-auto p-6">
+            <div className="h-full overflow-y-auto p-6 bg-[var(--carbon)]">
               <SeatMap2D
                 layout={data.hall.layout}
                 seats={data.seats}
@@ -288,54 +298,70 @@ export function ShowtimeSeatPage() {
           }
         />
 
-        {/* Subtle top gradient scrim */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#08090d]/82 via-[#08090d]/30 to-transparent" />
+        {/* Editorial top bar scrim — functional contrast only */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(17,17,15,0.86) 0%, rgba(17,17,15,0.28) 65%, transparent 100%)',
+          }}
+        />
 
-        {/* Top-Left minimal venue & movie header */}
-        <div className="absolute top-4 left-4 z-20 flex flex-col gap-1.5 max-w-[60vw] sm:max-w-md">
+        {/* Top-Left editorial navigation & showtime plaque */}
+        <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 z-20 flex flex-col gap-2 max-w-[62vw] sm:max-w-md">
           <div className="flex items-center gap-2.5">
             <Link
               to="/"
-              className="inline-flex items-center min-h-[38px] px-3 rounded-full bg-[#111218]/80 backdrop-blur-md border border-white/12 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)] hover:border-[var(--accent-gold)]/50 transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] bg-[var(--carbon)] border border-[var(--on-dark-border-strong)] font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--paper)] hover:border-[var(--vermilion)] hover:text-white transition-colors"
             >
-              ← Cartelera
+              <span aria-hidden="true">←</span>
+              <span>Cartelera</span>
             </Link>
-            <span className="font-display text-sm tracking-[0.14em] text-[var(--text-primary)]/90 hidden sm:inline">
-              PALCO
+
+            <span className="hidden sm:inline-flex items-center gap-2.5 px-3 min-h-[44px] rounded-[var(--radius-sm)] bg-[var(--carbon)]/90 border border-[var(--on-dark-border)]">
+              <span className="font-display text-[17px] leading-none tracking-[-0.02em] text-[var(--paper)]">
+                PALCO<span className="text-[var(--vermilion)]">.</span>
+              </span>
+              <span aria-hidden="true" className="h-3.5 w-px bg-[var(--on-dark-border)]" />
+              <span className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[var(--on-dark-muted)]">
+                SALA 3D
+              </span>
             </span>
           </div>
-          <div className="rounded-xl bg-[#0d0e14]/72 backdrop-blur-md border border-white/10 px-3.5 py-2">
-            <div className="flex items-center gap-2">
-              <h1 className="font-display text-base sm:text-lg font-semibold leading-tight text-[var(--text-primary)] truncate">
+
+          <div className="rounded-[var(--radius-sm)] bg-[var(--carbon)]/94 border border-[var(--on-dark-border)] border-l-[3px] border-l-[var(--vermilion)] px-3.5 py-2.5">
+            <div className="flex items-center gap-2.5">
+              <h1 className="font-display text-[17px] sm:text-[20px] leading-[1.08] text-[var(--paper)] truncate">
                 {data.movie.title}
               </h1>
-              <span className="rounded bg-[var(--accent-gold)]/20 border border-[var(--accent-gold)]/45 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-[var(--accent-gold)]">
+              <span className="shrink-0 rounded-[var(--radius-sm)] border border-[var(--vermilion)]/65 bg-[var(--vermilion)]/15 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--paper)]">
                 {data.showtime.format}
               </span>
             </div>
-            <p className="text-[11px] text-[var(--text-secondary)] capitalize mt-0.5 truncate">
+            <p className="font-mono-tabular text-[11px] text-[var(--on-dark-secondary)] capitalize mt-1 truncate">
               {data.hall.name} · {formatCostaRicaDateLong(data.showtime.startsAt)} ·{' '}
-              <span className="font-mono-tabular text-[var(--text-primary)]">
+              <span className="text-[var(--paper)] font-medium">
                 {formatCostaRicaTime(data.showtime.startsAt)}
               </span>
             </p>
           </div>
         </div>
 
-        {/* Top-Right controls */}
-        <div className="absolute top-4 right-4 z-20 flex flex-wrap items-center justify-end gap-2">
+        {/* Top-Right editorial controls */}
+        <div className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 z-20 flex flex-wrap items-center justify-end gap-2">
           <span
-            className={`hidden md:inline-flex items-center gap-1.5 min-h-[44px] rounded-full border px-3 text-xs font-medium backdrop-blur-md ${
+            className={`hidden md:inline-flex items-center gap-2 min-h-[44px] rounded-[var(--radius-sm)] border px-3 font-mono-tabular text-[11px] uppercase tracking-[0.1em] bg-[var(--carbon)] ${
               socketState === 'connected'
-                ? 'border-[#254d38] bg-[#102219]/80 text-[#9ae0bb]'
-                : 'border-[#5a4526] bg-[#241d12]/80 text-[#e6c48c]'
+                ? 'border-[var(--on-dark-border)] text-[var(--on-dark-secondary)]'
+                : 'border-[var(--vermilion)]/70 text-[#FF8A75]'
             }`}
           >
             <span
               className={`h-2 w-2 rounded-full ${
                 socketState === 'connected'
-                  ? 'bg-[var(--status-ok)]'
-                  : 'bg-[var(--accent-gold)] animate-pulse'
+                  ? 'bg-[#6CC494]'
+                  : 'bg-[var(--vermilion)] animate-pulse'
               }`}
             />
             {socketState === 'connected' ? 'En vivo' : 'Reconectando'}
@@ -344,7 +370,7 @@ export function ShowtimeSeatPage() {
           <button
             type="button"
             onClick={() => setViewMode('2d')}
-            className="min-h-[44px] px-3.5 rounded-full bg-[#111218]/80 backdrop-blur-md border border-white/15 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-gold)]/60 transition-colors cursor-pointer"
+            className="min-h-[44px] px-3.5 rounded-[var(--radius-sm)] bg-[var(--carbon)] border border-[var(--on-dark-border-strong)] font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--paper)] hover:bg-[var(--elevated)] hover:border-[var(--paper)] transition-colors cursor-pointer"
           >
             Mapa 2D
           </button>
@@ -352,35 +378,35 @@ export function ShowtimeSeatPage() {
           <button
             type="button"
             onClick={() => setDrawerOpen((v) => !v)}
-            className={`min-h-[44px] px-4 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-lg ${
+            className={`min-h-[44px] px-4 rounded-[var(--radius-sm)] text-[12px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer flex items-center gap-2 border ${
               mySeats.length > 0
-                ? 'bg-[var(--accent-gold)] text-[var(--accent-gold-ink)] border-[#ffd07d] hover:bg-[var(--accent-gold-hover)]'
-                : 'bg-[#111218]/80 backdrop-blur-md text-[var(--text-primary)] border-white/15 hover:border-[var(--accent-gold)]/50'
+                ? 'bg-[var(--vermilion)] text-[#FAF8F4] border-[var(--vermilion)] hover:bg-[var(--vermilion-hover)]'
+                : 'bg-[var(--carbon)] text-[var(--paper)] border-[var(--on-dark-border-strong)] hover:bg-[var(--elevated)] hover:border-[var(--paper)]'
             }`}
           >
             <span>Tus campos ({mySeats.length})</span>
             {mySeats.length > 0 && (
-              <span className="font-mono-tabular font-bold">· {formatCRC(subtotalCrc)}</span>
+              <span className="font-mono-tabular font-semibold">· {formatCRC(subtotalCrc)}</span>
             )}
           </button>
         </div>
 
-        {/* Center-top hover / notice pill */}
-        <div className="pointer-events-none absolute top-24 inset-x-4 z-20 flex flex-col items-center gap-2">
+        {/* Center-top hover readout & alert notices */}
+        <div className="pointer-events-none absolute top-28 sm:top-24 inset-x-4 z-20 flex flex-col items-center gap-2">
           {notice && (
             <div
               role="alert"
-              className={`pointer-events-auto rounded-full border px-4 py-2 text-xs flex items-center gap-3 backdrop-blur-md shadow-xl ${
+              className={`pointer-events-auto rounded-[var(--radius-sm)] border border-l-[3px] px-4 py-2.5 text-[13px] flex items-center gap-3 bg-[var(--carbon)] ${
                 notice.kind === 'error'
-                  ? 'border-[#7a3439] bg-[#2c1618]/92 text-[#f7c5c7]'
-                  : 'border-[#6b522c] bg-[#211b12]/92 text-[var(--text-primary)]'
+                  ? 'border-[var(--vermilion)] text-[var(--paper)]'
+                  : 'border-[var(--on-dark-border-strong)] border-l-[var(--vermilion)] text-[var(--paper)]'
               }`}
             >
               <span>{notice.text}</span>
               <button
                 type="button"
                 onClick={() => setNotice(null)}
-                className="underline opacity-80 hover:opacity-100 cursor-pointer"
+                className="font-mono-tabular text-[11px] uppercase tracking-[0.08em] text-[var(--muted-paper)] hover:text-white underline cursor-pointer"
               >
                 Cerrar
               </button>
@@ -388,20 +414,24 @@ export function ShowtimeSeatPage() {
           )}
 
           {hoveredSeat && (
-            <div className="rounded-full bg-[#0e1017]/90 backdrop-blur-md border border-white/18 px-4 py-1.5 text-xs shadow-2xl flex items-center gap-2">
-              <span className="font-mono-tabular font-semibold text-[var(--accent-gold)]">
+            <div className="rounded-[var(--radius-sm)] bg-[var(--carbon)] border border-[var(--on-dark-border-strong)] border-l-[3px] border-l-[var(--vermilion)] px-4 py-2 text-[12px] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+              <span className="font-mono-tabular font-semibold tracking-[0.06em] text-[var(--paper)]">
                 {hoveredSeat.code}
               </span>
-              <span className="text-white/30">·</span>
-              <span className="text-[var(--text-primary)]">
+              <span aria-hidden="true" className="text-[var(--vermilion)]">
+                ·
+              </span>
+              <span className="text-[var(--on-dark-secondary)]">
                 {hoveredSeat.seatType === 'vip'
                   ? 'VIP · Cuero'
                   : hoveredSeat.seatType === 'accessible'
                     ? 'Accesible'
                     : 'Estándar'}
               </span>
-              <span className="text-white/30">·</span>
-              <span className="font-mono-tabular text-[var(--text-primary)]">
+              <span aria-hidden="true" className="text-[var(--on-dark-muted)]">
+                ·
+              </span>
+              <span className="font-mono-tabular text-[var(--paper)]">
                 {hoveredSeat.status === 'sold'
                   ? 'No disponible'
                   : hoveredSeat.status === 'held'
@@ -414,30 +444,33 @@ export function ShowtimeSeatPage() {
           )}
         </div>
 
-        {/* Bottom Minimalist Floating Dock */}
-        <div className="pointer-events-none absolute bottom-3 inset-x-3 z-20 flex flex-col items-center gap-1.5">
+        {/* Bottom Editorial Control Dock */}
+        <div className="pointer-events-none absolute bottom-3.5 sm:bottom-5 inset-x-3.5 z-20 flex flex-col items-center gap-2">
           {!focusedSeat ? (
             <>
-              <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-full bg-[#0c0d13]/82 backdrop-blur-md border border-white/12 px-4 py-1 text-[11px] text-[var(--text-secondary)]">
+              {/* Synchronized Seat Legend Strip */}
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-[var(--radius-sm)] bg-[var(--carbon)]/95 border border-[var(--on-dark-border)] px-4 py-1.5 font-mono-tabular text-[11px] text-[var(--on-dark-secondary)]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#6ca8e6]" aria-hidden="true" />
+                  <span className="h-2.5 w-2.5 rounded-[1px] bg-[#64A3E8]" aria-hidden="true" />
                   Disponible
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#f2c94c]" aria-hidden="true" />
+                  <span className="h-2.5 w-2.5 rounded-[1px] bg-[#E3C382]" aria-hidden="true" />
                   VIP
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#3de094]" aria-hidden="true" />
+                  <span className="h-2.5 w-2.5 rounded-[1px] bg-[#3BE092]" aria-hidden="true" />
                   Tu selección
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-3.5 rounded-full bg-[#cc434b]" aria-hidden="true" />
-                  No disponible
+                  <span className="h-2.5 w-2.5 rounded-[1px] bg-[#D94854]" aria-hidden="true" />
+                  Ocupado
                 </span>
               </div>
+
+              {/* Camera Angle & Checkout Bar */}
               <div
-                className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-[#0e1017]/88 backdrop-blur-md border border-white/15 p-1.5 shadow-2xl"
+                className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--carbon)] border border-[var(--on-dark-border-strong)] p-1.5"
                 role="group"
                 aria-label="Ángulos de la sala"
               >
@@ -449,75 +482,86 @@ export function ShowtimeSeatPage() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setViewAngle(angle.id)}
-                      className={`min-h-[44px] px-4 rounded-xl text-xs font-medium transition-all cursor-pointer ${
+                      className={`relative min-h-[44px] px-4 rounded-[var(--radius-sm)] font-mono-tabular text-[12px] uppercase tracking-[0.06em] transition-colors cursor-pointer ${
                         active
-                          ? 'bg-white text-[#101218] font-semibold shadow-sm'
-                          : 'text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]'
+                          ? 'bg-[var(--paper)] text-[var(--carbon)] font-semibold'
+                          : 'text-[var(--on-dark-secondary)] hover:bg-[var(--elevated)] hover:text-[var(--paper)]'
                       }`}
                     >
                       {angle.label}
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--vermilion)]"
+                        />
+                      )}
                     </button>
                   );
                 })}
 
                 {mySeats.length > 0 && (
                   <>
-                    <span className="h-6 w-px bg-white/12 mx-0.5" aria-hidden="true" />
+                    <span className="h-6 w-px bg-[var(--on-dark-border-strong)] mx-1" aria-hidden="true" />
                     <button
                       type="button"
                       onClick={() => setFocusedSeatId(mySeats[mySeats.length - 1].id)}
-                      className="min-h-[44px] px-3.5 rounded-xl border border-white/15 bg-white/8 hover:bg-white/15 text-[var(--text-primary)] text-xs font-medium cursor-pointer"
+                      className="min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] hover:border-[var(--paper)] text-[var(--paper)] font-mono-tabular text-[12px] uppercase tracking-[0.05em] transition-colors cursor-pointer"
                     >
                       Ver desde tu campo
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate(`/checkout/${data.showtime.id}`)}
-                      className="min-h-[44px] px-4 rounded-xl bg-[var(--accent-gold)] hover:bg-[var(--accent-gold-hover)] text-[var(--accent-gold-ink)] text-xs font-semibold cursor-pointer"
+                      className="min-h-[44px] px-4 rounded-[var(--radius-sm)] bg-[var(--vermilion)] hover:bg-[var(--vermilion-hover)] text-[#FAF8F4] text-[12px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer"
                     >
-                      Continuar al pago · {formatCRC(subtotalCrc)}
+                      Continuar al pago · <span className="font-mono-tabular">{formatCRC(subtotalCrc)}</span>
                     </button>
                   </>
                 )}
               </div>
             </>
           ) : (
-            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#0e1017]/92 backdrop-blur-md border border-white/18 px-3 py-2 shadow-2xl max-w-full">
+            /* Eye-level 360° Seat POV Bar */
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-[var(--radius-sm)] bg-[var(--carbon)] border border-[var(--on-dark-border-strong)] px-3 py-2 max-w-full">
               <button
                 type="button"
                 onClick={() => setFocusedSeatId(null)}
-                className="min-h-[44px] px-3.5 rounded-xl bg-white/10 hover:bg-white/18 text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+                className="min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] hover:border-[var(--paper)] font-mono-tabular text-[12px] uppercase tracking-[0.06em] text-[var(--paper)] transition-colors cursor-pointer"
               >
                 ← Volver a la sala
               </button>
 
-              <div className="flex items-center gap-1 border-x border-white/10 px-2.5">
+              <div className="flex items-center gap-1 border-x border-[var(--on-dark-border)] px-2.5">
                 <button
                   type="button"
                   onClick={() => handleStepRowSeat(-1)}
                   aria-label="Campo a la izquierda"
-                  className="min-h-[40px] min-w-[36px] rounded-lg hover:bg-white/10 text-sm text-[var(--text-primary)] cursor-pointer"
+                  className="min-h-[44px] min-w-[38px] rounded-[var(--radius-sm)] hover:bg-[var(--elevated)] text-base text-[var(--paper)] cursor-pointer"
                 >
                   ‹
                 </button>
                 <div className="px-2 text-center">
-                  <p className="font-mono-tabular text-xs font-semibold tracking-wide text-[var(--text-primary)]">
+                  <p className="font-mono-tabular text-[12px] font-semibold tracking-[0.08em] text-[var(--paper)]">
                     FILA {focusedSeat.rowLabel} · CAMPO {String(focusedSeat.colNumber).padStart(2, '0')}
                   </p>
-                  <p className="text-[11px] text-[var(--text-secondary)]">
+                  <p className="text-[11px] text-[var(--on-dark-secondary)]">
                     {focusedSeat.seatType === 'vip'
                       ? 'VIP'
                       : focusedSeat.seatType === 'accessible'
                         ? 'Accesible'
                         : 'Estándar'}{' '}
-                    · <span className="font-mono-tabular text-[var(--accent-gold)]">{formatCRC(focusedSeat.priceCrc)}</span> · Arrastra para mirar 360°
+                    ·{' '}
+                    <span className="font-mono-tabular text-[var(--paper)] font-medium">
+                      {formatCRC(focusedSeat.priceCrc)}
+                    </span>{' '}
+                    · Arrastra para mirar 360°
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleStepRowSeat(1)}
                   aria-label="Campo a la derecha"
-                  className="min-h-[40px] min-w-[36px] rounded-lg hover:bg-white/10 text-sm text-[var(--text-primary)] cursor-pointer"
+                  className="min-h-[44px] min-w-[38px] rounded-[var(--radius-sm)] hover:bg-[var(--elevated)] text-base text-[var(--paper)] cursor-pointer"
                 >
                   ›
                 </button>
@@ -528,40 +572,41 @@ export function ShowtimeSeatPage() {
                   type="button"
                   disabled={pendingSeatId === focusedSeat.id}
                   onClick={() => void handleToggleSeatHold(focusedSeat)}
-                  className="min-h-[44px] px-4 rounded-xl bg-white text-[#111218] hover:bg-[#f4e4c1] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-4 rounded-[var(--radius-sm)] bg-[var(--vermilion)] hover:bg-[var(--vermilion-hover)] text-[#FAF8F4] text-[12px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {pendingSeatId === focusedSeat.id ? 'Apartando...' : 'Apartar campo'}
                 </button>
               )}
 
               {focusedSeat.status === 'mine' && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     disabled={pendingSeatId === focusedSeat.id}
                     onClick={() => void handleToggleSeatHold(focusedSeat)}
-                    className="min-h-[44px] px-3 rounded-xl border border-white/20 bg-white/8 hover:bg-[#3a1a1d] text-xs text-[var(--text-primary)] cursor-pointer"
+                    className="min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] hover:border-[var(--vermilion)] font-mono-tabular text-[12px] uppercase tracking-[0.06em] text-[var(--paper)] cursor-pointer"
                   >
                     Quitar
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate(`/checkout/${data.showtime.id}`)}
-                    className="min-h-[44px] px-4 rounded-xl bg-[var(--accent-gold)] hover:bg-[var(--accent-gold-hover)] text-[var(--accent-gold-ink)] text-xs font-semibold cursor-pointer"
+                    className="min-h-[44px] px-4 rounded-[var(--radius-sm)] bg-[var(--vermilion)] hover:bg-[var(--vermilion-hover)] text-[#FAF8F4] text-[12px] font-bold uppercase tracking-[0.06em] cursor-pointer"
                   >
-                    Pagar ({mySeats.length}) · {formatCRC(subtotalCrc)}
+                    Pagar ({mySeats.length}) ·{' '}
+                    <span className="font-mono-tabular">{formatCRC(subtotalCrc)}</span>
                   </button>
                 </div>
               )}
 
               {focusedSeat.status === 'held' && (
-                <span className="min-h-[44px] inline-flex items-center px-3.5 rounded-xl bg-[#2a2216] border border-[#6b522c] text-xs text-[#e6c48c]">
+                <span className="min-h-[44px] inline-flex items-center px-3.5 rounded-[var(--radius-sm)] bg-[var(--elevated)] border border-[var(--on-dark-border)] font-mono-tabular text-[11px] uppercase tracking-[0.06em] text-[var(--muted-paper)]">
                   Apartado por otra persona
                 </span>
               )}
 
               {focusedSeat.status === 'sold' && (
-                <span className="min-h-[44px] inline-flex items-center px-3.5 rounded-xl bg-[#1a1c24] border border-white/10 text-xs text-[var(--text-secondary)]">
+                <span className="min-h-[44px] inline-flex items-center px-3.5 rounded-[var(--radius-sm)] bg-[var(--elevated)] border border-[var(--on-dark-border)] font-mono-tabular text-[11px] uppercase tracking-[0.06em] text-[var(--on-dark-muted)]">
                   Campo ocupado
                 </span>
               )}
@@ -569,9 +614,9 @@ export function ShowtimeSeatPage() {
           )}
         </div>
 
-        {/* Slide-over Booking Summary Drawer */}
+        {/* Solid Carbon Black Slide-over Booking Summary Drawer */}
         {drawerOpen && (
-          <div className="absolute inset-0 z-30 flex justify-end bg-black/45 backdrop-blur-[2px]">
+          <div className="absolute inset-0 z-30 flex justify-end bg-black/65">
             <div
               className="fixed inset-0"
               aria-hidden="true"
@@ -579,22 +624,23 @@ export function ShowtimeSeatPage() {
             />
             <aside
               aria-label="Resumen de campos seleccionados"
-              className="relative z-10 h-full w-full max-w-sm border-l border-white/12 bg-[#111218]/96 backdrop-blur-xl p-5 flex flex-col justify-between overflow-y-auto shadow-2xl"
+              className="relative z-10 h-full w-full max-w-sm border-l border-[var(--on-dark-border-strong)] bg-[var(--carbon)] p-6 flex flex-col justify-between overflow-y-auto"
             >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-                  <div>
-                    <h2 className="font-display text-xl font-semibold text-[var(--text-primary)]">
+              <div className="space-y-5">
+                <div className="flex items-start justify-between border-b border-[var(--on-dark-border)] pb-4">
+                  <div className="space-y-1">
+                    <SectionLabel>SELECCIÓN ACTUAL</SectionLabel>
+                    <h2 className="font-display text-[26px] leading-none text-[var(--paper)]">
                       Tus campos
                     </h2>
-                    <p className="font-mono-tabular text-xs text-[var(--text-secondary)]">
+                    <p className="font-mono-tabular text-[12px] text-[var(--on-dark-muted)]">
                       {mySeats.length} / {MAX_SEATS_PER_ORDER} seleccionados
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setDrawerOpen(false)}
-                    className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-subtle)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-sm text-[var(--paper)] hover:border-[var(--vermilion)] cursor-pointer"
                     aria-label="Cerrar resumen"
                   >
                     ✕
@@ -608,18 +654,19 @@ export function ShowtimeSeatPage() {
                 />
 
                 {mySeats.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-center text-sm text-[var(--text-secondary)]">
+                  <div className="rounded-[var(--radius-sm)] border border-dashed border-[var(--on-dark-border-strong)] bg-[var(--elevated)]/55 p-5 text-center text-[14px] text-[var(--on-dark-secondary)] leading-relaxed">
                     Toca cualquier butaca disponible en la sala 3D para seleccionarla al instante.
                   </div>
                 ) : (
-                  <ul className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)]">
+                  <ul className="divide-y divide-[var(--on-dark-border)] rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--elevated)]">
                     {mySeats.map((seat) => (
-                      <li key={seat.id} className="flex items-center justify-between gap-2 px-3.5 py-2 text-sm">
-                        <div>
-                          <span className="font-mono-tabular font-semibold text-[var(--accent-gold)]">
+                      <li key={seat.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-block h-2 w-2 rounded-[1px] bg-[#3BE092]" aria-hidden="true" />
+                          <span className="font-mono-tabular font-semibold text-[var(--paper)]">
                             {seat.code}
                           </span>
-                          <span className="ml-2 text-xs text-[var(--text-secondary)]">
+                          <span className="text-[12px] text-[var(--on-dark-muted)]">
                             {seat.seatType === 'vip'
                               ? 'VIP'
                               : seat.seatType === 'accessible'
@@ -628,21 +675,23 @@ export function ShowtimeSeatPage() {
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono-tabular text-sm">{formatCRC(seat.priceCrc)}</span>
+                          <span className="font-mono-tabular text-[13px] text-[var(--paper)]">
+                            {formatCRC(seat.priceCrc)}
+                          </span>
                           <button
                             type="button"
                             onClick={() => {
                               setDrawerOpen(false);
                               setFocusedSeatId(seat.id);
                             }}
-                            className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-strong)] px-2 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] px-2 font-mono-tabular text-[11px] uppercase text-[var(--on-dark-secondary)] hover:border-[var(--paper)] hover:text-[var(--paper)] cursor-pointer"
                           >
                             POV
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleToggleSeatHold(seat)}
-                            className="min-h-[44px] rounded-lg px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--status-error)] cursor-pointer"
+                            className="min-h-[44px] rounded-[var(--radius-sm)] px-2 font-mono-tabular text-[11px] uppercase text-[var(--on-dark-muted)] hover:text-[var(--vermilion)] cursor-pointer"
                           >
                             Quitar
                           </button>
@@ -652,41 +701,45 @@ export function ShowtimeSeatPage() {
                   </ul>
                 )}
 
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3.5 space-y-2 text-xs text-[var(--text-secondary)]">
-                  <p className="font-medium text-[var(--text-primary)]">Guía de butacas</p>
-                  <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--elevated)]/65 p-4 space-y-3">
+                  <p className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--on-dark-muted)]">
+                    Guía de butacas
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5 text-[12px] text-[var(--on-dark-secondary)]">
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#6ca8e6]" />
-                      Estándar ({formatCRC(data.showtime.basePriceCrc)})
+                      <span className="h-3 w-3 shrink-0 rounded-[1px] bg-[#64A3E8]" />
+                      Disponible ({formatCRC(data.showtime.basePriceCrc)})
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#f2c94c]" />
+                      <span className="h-3 w-3 shrink-0 rounded-[1px] bg-[#E3C382]" />
                       VIP ({formatCRC(Math.round(data.showtime.basePriceCrc * vipMultiplier))})
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#47c4d6]" />
+                      <span className="h-3 w-3 shrink-0 rounded-[1px] bg-[#52C7D6]" />
                       Accesible
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#3de094]" />
+                      <span className="h-3 w-3 shrink-0 rounded-[1px] bg-[#3BE092]" />
                       Tu selección
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#948978]" />
+                      <span className="h-3 w-3 shrink-0 rounded-[1px] bg-[#8C887D]" />
                       Apartado
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-sm bg-[#cc434b]" />
-                      No disponible
+                      <span className="h-3 w-3 shrink-0 rounded-[1px] bg-[#D94854]" />
+                      Ocupado
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="border-t border-[var(--border-subtle)] pt-4 mt-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-[var(--text-secondary)]">Subtotal</span>
-                  <span className="font-mono-tabular text-xl font-semibold text-[var(--text-primary)]">
+              <div className="border-t border-[var(--on-dark-border)] pt-5 mt-6 space-y-3">
+                <div className="flex items-baseline justify-between">
+                  <span className="font-mono-tabular text-[12px] uppercase tracking-[0.1em] text-[var(--on-dark-muted)]">
+                    Subtotal
+                  </span>
+                  <span className="font-mono-tabular text-[24px] font-semibold text-[var(--paper)]">
                     {formatCRC(subtotalCrc)}
                   </span>
                 </div>
@@ -694,7 +747,7 @@ export function ShowtimeSeatPage() {
                   type="button"
                   disabled={mySeats.length === 0}
                   onClick={() => navigate(`/checkout/${data.showtime.id}`)}
-                  className="btn-primary w-full text-sm"
+                  className="btn-primary w-full uppercase tracking-[0.06em] text-[13px]"
                 >
                   Continuar al pago
                 </button>
@@ -702,7 +755,7 @@ export function ShowtimeSeatPage() {
                   <button
                     type="button"
                     onClick={() => void handleClearSelection()}
-                    className="btn-secondary w-full text-sm"
+                    className="btn-secondary w-full uppercase tracking-[0.05em] text-[12px]"
                   >
                     Cancelar y liberar campos
                   </button>
@@ -716,34 +769,39 @@ export function ShowtimeSeatPage() {
   }
 
   return (
-    <Layout wide>
-      <div className="space-y-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-[var(--border-subtle)] pb-4">
-          <div>
+    <Layout wide theme="sala">
+      <div className="space-y-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-[var(--on-dark-border)] pb-5">
+          <div className="space-y-2">
             <Link
               to="/"
-              className="inline-flex items-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)] mb-1"
+              className="inline-flex items-center gap-1.5 font-mono-tabular text-[12px] uppercase tracking-[0.1em] text-[var(--on-dark-secondary)] hover:text-[var(--vermilion)] transition-colors"
             >
-              Volver a cartelera
+              <span aria-hidden="true">←</span>
+              <span>Volver a cartelera</span>
             </Link>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-[28px] sm:text-[36px] leading-none text-[var(--paper)]">
                 {data.movie.title}
               </h1>
-              <span className="rounded-md border border-[var(--border-strong)] bg-[var(--surface-2)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-gold)]">
+              <span className="rounded-[var(--radius-sm)] border border-[var(--vermilion)]/65 bg-[var(--vermilion)]/15 px-2.5 py-0.5 font-mono-tabular text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--paper)]">
                 {data.showtime.format}
               </span>
             </div>
-            <p className="mt-1 text-sm text-[var(--text-secondary)] capitalize">
+            <p className="font-mono-tabular text-[13px] text-[var(--on-dark-secondary)] capitalize">
               {formatCostaRicaDateLong(data.showtime.startsAt)} ·{' '}
-              <span className="font-mono-tabular text-[var(--text-primary)]">
+              <span className="text-[var(--paper)] font-medium">
                 {formatCostaRicaTime(data.showtime.startsAt)}
               </span>{' '}
               · {data.hall.name}
             </p>
           </div>
 
-          <button type="button" onClick={() => setViewMode('3d')} className="btn-primary text-sm">
+          <button
+            type="button"
+            onClick={() => setViewMode('3d')}
+            className="btn-primary uppercase tracking-[0.06em] text-[13px] self-start lg:self-auto"
+          >
             Volver a la sala 3D
           </button>
         </div>
@@ -751,10 +809,14 @@ export function ShowtimeSeatPage() {
         {notice && (
           <div
             role="alert"
-            className="rounded-xl border border-[#6b3135] bg-[var(--status-error-bg)] px-4 py-3 text-sm text-[#f5c2c4] flex items-center justify-between"
+            className="rounded-[var(--radius-sm)] border border-[var(--vermilion)] bg-[var(--elevated)] px-4 py-3 text-sm text-[var(--paper)] flex items-center justify-between gap-3"
           >
             <span>{notice.text}</span>
-            <button type="button" onClick={() => setNotice(null)} className="text-xs underline cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="font-mono-tabular text-[11px] uppercase tracking-[0.08em] text-[var(--muted-paper)] hover:text-white underline cursor-pointer"
+            >
               Cerrar
             </button>
           </div>
@@ -768,12 +830,15 @@ export function ShowtimeSeatPage() {
             onSeatClick={handleToggleSeatHold}
           />
 
-          <aside className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-semibold text-[var(--text-primary)]">
-                Tus campos
-              </h2>
-              <span className="font-mono-tabular text-xs text-[var(--text-secondary)]">
+          <aside className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-6 space-y-5">
+            <div className="flex items-end justify-between border-b border-[var(--on-dark-border)] pb-3.5">
+              <div className="space-y-1">
+                <SectionLabel>RESUMEN</SectionLabel>
+                <h2 className="font-display text-[22px] leading-none text-[var(--paper)]">
+                  Tus campos
+                </h2>
+              </div>
+              <span className="font-mono-tabular text-[12px] text-[var(--on-dark-muted)]">
                 {mySeats.length} / {MAX_SEATS_PER_ORDER}
               </span>
             </div>
@@ -785,22 +850,27 @@ export function ShowtimeSeatPage() {
             />
 
             {mySeats.length === 0 ? (
-              <p className="text-sm text-[var(--text-secondary)]">
-                Selecciona tus campos en el mapa o vuelve a la sala 3D para ver las butacas y el ángulo de pantalla.
+              <p className="text-[14px] text-[var(--on-dark-secondary)] leading-relaxed">
+                Selecciona tus campos en el mapa o vuelve a la sala 3D para explorar las butacas y el ángulo real de la pantalla.
               </p>
             ) : (
-              <ul className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)]">
+              <ul className="divide-y divide-[var(--on-dark-border)] rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)]">
                 {mySeats.map((seat) => (
-                  <li key={seat.id} className="flex items-center justify-between px-3.5 py-2 text-sm">
-                    <span className="font-mono-tabular font-semibold text-[var(--accent-gold)]">
-                      {seat.code}
-                    </span>
+                  <li key={seat.id} className="flex items-center justify-between px-3.5 py-2.5 text-sm">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-tabular">{formatCRC(seat.priceCrc)}</span>
+                      <span className="h-2 w-2 rounded-[1px] bg-[#3BE092]" aria-hidden="true" />
+                      <span className="font-mono-tabular font-semibold text-[var(--paper)]">
+                        {seat.code}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono-tabular text-[var(--paper)]">
+                        {formatCRC(seat.priceCrc)}
+                      </span>
                       <button
                         type="button"
                         onClick={() => void handleToggleSeatHold(seat)}
-                        className="min-h-[44px] px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--status-error)] cursor-pointer"
+                        className="min-h-[44px] px-2 font-mono-tabular text-[11px] uppercase text-[var(--on-dark-muted)] hover:text-[var(--vermilion)] cursor-pointer"
                       >
                         Quitar
                       </button>
@@ -810,16 +880,20 @@ export function ShowtimeSeatPage() {
               </ul>
             )}
 
-            <div className="border-t border-[var(--border-subtle)] pt-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-[var(--text-secondary)]">Subtotal</span>
-                <span className="font-mono-tabular text-xl font-semibold">{formatCRC(subtotalCrc)}</span>
+            <div className="border-t border-[var(--on-dark-border)] pt-4 space-y-2.5">
+              <div className="flex items-baseline justify-between">
+                <span className="font-mono-tabular text-[12px] uppercase tracking-[0.1em] text-[var(--on-dark-muted)]">
+                  Subtotal
+                </span>
+                <span className="font-mono-tabular text-[22px] font-semibold text-[var(--paper)]">
+                  {formatCRC(subtotalCrc)}
+                </span>
               </div>
               <button
                 type="button"
                 disabled={mySeats.length === 0}
                 onClick={() => navigate(`/checkout/${data.showtime.id}`)}
-                className="btn-primary w-full text-sm"
+                className="btn-primary w-full uppercase tracking-[0.06em] text-[13px]"
               >
                 Continuar al pago
               </button>
@@ -827,7 +901,7 @@ export function ShowtimeSeatPage() {
                 <button
                   type="button"
                   onClick={() => void handleClearSelection()}
-                  className="btn-secondary w-full text-sm"
+                  className="btn-secondary w-full uppercase tracking-[0.05em] text-[12px]"
                 >
                   Cancelar y liberar campos
                 </button>

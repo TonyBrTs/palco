@@ -1,61 +1,149 @@
 :root {
-  /* Core cinema surfaces */
-  --bg-base: #0a0b0e;
-  --bg-elevated: #0f1116;
-  --surface-1: #14161c;
-  --surface-2: #1c1f27;
-  --surface-3: #252934;
+  /* =========================================================
+     PALCO — The Cinema Edit · Core Color Tokens
+     ========================================================= */
+  --carbon: #11110f;
+  --paper: #e9e5dc;
+  --vermilion: #c64b35;
+  --vermilion-hover: #d75740;
+  --vermilion-dark: #a63b27;
+  --stone: #77766f;
+  --elevated: #252521;
+  --muted-paper: #b9b3a8;
 
-  /* Borders */
-  --border-subtle: #272a35;
-  --border-strong: #3f4454;
+  /* Accessible ink tones on dark (--carbon / --elevated) */
+  --on-dark-primary: #e9e5dc;
+  --on-dark-secondary: #b9b3a8;
+  --on-dark-muted: #98948b; /* >= 6.1:1 on #11110F */
+  --on-dark-border: rgba(185, 179, 168, 0.18);
+  --on-dark-border-strong: rgba(233, 229, 220, 0.34);
 
-  /* Brand accent (warm projection brass/gold) */
-  --accent-gold: #e0a44b;
-  --accent-gold-hover: #ebb45f;
-  --accent-gold-muted: rgba(224, 164, 75, 0.14);
-  --accent-gold-border: rgba(224, 164, 75, 0.42);
-  --accent-gold-ink: #120f0a;
+  /* Accessible ink tones on light (--paper) */
+  --on-light-primary: #11110f;
+  --on-light-secondary: #3c3b36;
+  --on-light-muted: #595851; /* >= 5.7:1 on #E9E5DC */
+  --on-light-surface: #e0dbd0;
+  --on-light-surface-hover: #d6d0c3;
+  --on-light-border: rgba(17, 17, 15, 0.16);
+  --on-light-border-strong: rgba(17, 17, 15, 0.36);
 
-  /* Typography colors (WCAG AA verified >= 4.5:1) */
-  --text-primary: #f5f1e8;
-  --text-secondary: #c2bdb4;
-  --text-muted: #969189;
+  /* Legacy / cross-page semantic mapping (Checkout, Ticket, 3D Auditorium) */
+  --sala: #11110f;
+  --papel: var(--paper);
+  --tinta: var(--carbon);
+  --cobalto: var(--vermilion);
+  --marquesina: var(--vermilion);
 
-  /* Semantic status */
-  --status-ok: #56c78e;
-  --status-ok-bg: #10241a;
-  --status-ok-border: #234f39;
-  --status-error: #ec7a80;
-  --status-error-bg: #2b1417;
-  --status-error-border: #6b2d33;
-  --status-info: #6ca8e6;
-  --status-info-bg: #121e2d;
-  --status-info-border: #274463;
-  --status-warning: #e6b55a;
-  --status-warning-bg: #261e11;
-  --status-warning-border: #5e4822;
+  --bg-base: var(--carbon);
+  --bg-elevated: #1a1a17;
+  --surface-1: #181815;
+  --surface-2: var(--elevated);
+  --surface-3: #30302b;
+
+  --border-subtle: var(--on-dark-border);
+  --border-strong: var(--on-dark-border-strong);
+
+  --accent-gold: var(--vermilion);
+  --accent-gold-hover: var(--vermilion-hover);
+  --accent-gold-muted: rgba(198, 75, 53, 0.16);
+  --accent-gold-border: rgba(198, 75, 53, 0.55);
+  --accent-gold-ink: #faf8f4;
+
+  --text-primary: var(--on-dark-primary);
+  --text-secondary: var(--on-dark-secondary);
+  --text-muted: var(--on-dark-muted);
+
+  /* Movie flat fallback inks (for SVG poster fallback) */
+  --ink-cobalto: #2340c8;
+  --ink-carmesi: #c64b35;
+  --ink-bosque: #1f5c47;
+  --ink-ciruela: #5b2a86;
+  --ink-petroleo: #164e5f;
+
+  /* Semantic status (dark editorial default) */
+  --status-ok: #6cc494;
+  --status-ok-bg: #12241b;
+  --status-ok-border: #254d38;
+  --status-error: #f08a7a;
+  --status-error-bg: #2c1512;
+  --status-error-border: #6d2d24;
+  --status-info: #8bb4e8;
+  --status-info-bg: #131e2c;
+  --status-info-border: #284261;
+  --status-warning: #e5b85c;
+  --status-warning-bg: #261f11;
+  --status-warning-border: #5e4c21;
 
   /* Seat semantic colors (3D & 2D synchronized) */
-  --seat-standard: #324d6e;
-  --seat-vip: #bfa030;
-  --seat-accessible: #246a7d;
-  --seat-mine: #2bb879;
-  --seat-held: #5c5347;
-  --seat-sold: #6e1e26;
+  --seat-standard: #2e5a88;
+  --seat-vip: #9c7a44;
+  --seat-accessible: #1e6f7a;
+  --seat-mine: #1f8f5c;
+  --seat-held: #565249;
+  --seat-sold: #7e2028;
 
-  /* Radii hierarchy */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.625rem;
-  --radius-lg: 1rem;
-  --radius-pill: 9999px;
+  /* Small editorial radii (2px - 6px) */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-pill: 2px;
 
-  /* Elevation (used deliberately on modals and floating chrome) */
-  --shadow-elevated: 0 20px 50px rgba(0, 0, 0, 0.55);
-  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.32);
+  /* No heavy shadows */
+  --shadow-elevated: none;
+  --shadow-card: none;
 
   /* Typography */
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-display: 'Archivo Black', Impact, 'Arial Black', sans-serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Motion */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 180ms;
+  --duration-base: 260ms;
+
+  /* Layout */
+  --container-max: 1440px;
+  --header-height: 76px;
+}
+
+/* Light editorial surface scope (Screening Schedule section) */
+.surface-paper {
+  color-scheme: light;
+  --bg-base: var(--paper);
+  --bg-elevated: var(--on-light-surface);
+  --surface-1: #f2eee6;
+  --surface-2: var(--on-light-surface);
+  --surface-3: var(--on-light-surface-hover);
+  --border-subtle: var(--on-light-border);
+  --border-strong: var(--on-light-border-strong);
+  --text-primary: var(--on-light-primary);
+  --text-secondary: var(--on-light-secondary);
+  --text-muted: var(--on-light-muted);
+  --status-ok: #1b5e3f;
+  --status-ok-bg: #dcebe3;
+  --status-ok-border: #2c7a56;
+  --status-error: #a63221;
+  --status-error-bg: #f6e2de;
+  --status-error-border: #c64b35;
+}
+
+/* Dark auditorium scope (3D / 2D seat selection — PALCO The Cinema Edit) */
+.theme-sala {
+  color-scheme: dark;
+  --bg-base: var(--carbon);
+  --bg-elevated: #181815;
+  --surface-1: #161613;
+  --surface-2: var(--elevated);
+  --surface-3: #30302b;
+  --border-subtle: rgba(185, 179, 168, 0.18);
+  --border-strong: rgba(233, 229, 220, 0.34);
+  --accent-gold: var(--vermilion);
+  --accent-gold-hover: var(--vermilion-hover);
+  --accent-gold-muted: rgba(198, 75, 53, 0.16);
+  --accent-gold-border: rgba(198, 75, 53, 0.55);
+  --accent-gold-ink: #faf8f4;
+  --text-primary: var(--paper);
+  --text-secondary: var(--muted-paper);
+  --text-muted: #98948b;
 }
