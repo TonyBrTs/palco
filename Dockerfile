@@ -10,6 +10,7 @@ COPY apps/web/package.json ./apps/web/
 
 RUN npm ci
 
+COPY tsconfig.base.json ./
 COPY packages/shared ./packages/shared
 COPY apps/server ./apps/server
 COPY apps/web ./apps/web
