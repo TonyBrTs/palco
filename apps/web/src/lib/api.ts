@@ -124,4 +124,199 @@ export const api = {
     }
     return requestJson(`/api/reservations/${encodeURIComponent(code)}`, { headers });
   },
+
+  verifyReservationQr(
+    code: string,
+    sig: string
+  ): Promise<{
+    valid: boolean;
+    reason?: string;
+    reservation?: {
+      code: string;
+      status: string;
+      buyerName: string;
+      movieTitle: string;
+      hallName: string;
+      startsAt: string;
+      format: string;
+      seats: string[];
+    };
+  }> {
+    const params = new URLSearchParams({ sig });
+    return requestJson(`/api/reservations/${encodeURIComponent(code)}/verify?${params.toString()}`);
+  },
+};
+
+export interface AdminOverviewResponse {
+  serverTime: string;
+  metrics: {
+    confirmedRevenueCrc: number;
+    confirmedReservations: number;
+    cancelledReservations: number;
+    ticketsSold: number;
+    activeHolds: number;
+    moviesCount: number;
+    hallsCount: number;
+    upcomingShowtimes: number;
+  };
+  halls: Array<{
+    id: number;
+    code: string;
+    name: string;
+    totalSeats: number;
+    showtimesCount: number;
+    soldSeats: number;
+    activeHolds: number;
+    occupancyPct: number;
+  }>;
+  movies: Array<{
+    id: number;
+    slug: string;
+    title: string;
+    genre: string;
+    rating: string;
+    durationMinutes: number;
+    language: string;
+    releaseYear: number;
+    posterKey: string;
+    inkColor: string;
+    showtimesCount: number;
+    ticketsSold: number;
+    revenueCrc: number;
+  }>;
+}
+
+export interface AdminShowtimeItem {
+  id: number;
+  movieId: number;
+  movieTitle: string;
+  movieSlug: string;
+  hallId: number;
+  hallName: string;
+  hallCode: string;
+  startsAt: string;
+  format: '2D' | '3D' | 'IMAX';
+  basePriceCrc: number;
+  totalSeats: number;
+  soldSeats: number;
+  activeHolds: number;
+  availableSeats: number;
+}
+
+export interface AdminReservationItem {
+  code: string;
+  accessToken: string;
+  status: 'confirmed' | 'cancelled';
+  buyerName: string;
+  buyerEmail: string;
+  totalCrc: number;
+  createdAt: string;
+  showtimeId: number;
+  startsAt: string;
+  format: '2D' | '3D' | 'IMAX';
+  movieTitle: string;
+  hallName: string;
+  seats: string[];
+  qrSignature: string;
+}
+
+export const adminApi = {
+  getAuthStatus(adminKey?: string): Promise<{ authenticated: boolean; demoMode: boolean }> {
+    const headers: Record<string, string> = {};
+    if (adminKey) headers['x-admin-key'] = adminKey;
+    return requestJson('/api/admin/auth/status', { headers });
+  },
+
+  getOverview(adminKey: string): Promise<AdminOverviewResponse> {
+    return requestJson('/api/admin/overview', {
+      headers: { 'x-admin-key': adminKey },
+    });
+  },
+
+  listShowtimes(adminKey: string): Promise<{ serverTime: string; showtimes: AdminShowtimeItem[] }> {
+    return requestJson('/api/admin/showtimes', {
+      headers: { 'x-admin-key': adminKey },
+    });
+  },
+
+  createShowtime(
+    adminKey: string,
+    payload: {
+      movieId: number;
+      hallId: number;
+      startsAt: string;
+      format: '2D' | '3D' | 'IMAX';
+      basePriceCrc: number;
+    }
+  ): Promise<{ id: number }> {
+    return requestJson('/api/admin/showtimes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteShowtime(adminKey: string, showtimeId: number): Promise<{ deleted: true }> {
+    return requestJson(`/api/admin/showtimes/${showtimeId}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-key': adminKey },
+    });
+  },
+
+  createMovie(
+    adminKey: string,
+    payload: {
+      title: string;
+      synopsis: string;
+      genre: string;
+      rating: string;
+      durationMinutes: number;
+      language: string;
+      releaseYear: number;
+      inkColor: string;
+    }
+  ): Promise<{ id: number; slug: string; title: string }> {
+    return requestJson('/api/admin/movies', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteMovie(adminKey: string, movieId: number): Promise<{ deleted: true }> {
+    return requestJson(`/api/admin/movies/${movieId}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-key': adminKey },
+    });
+  },
+
+  listReservations(
+    adminKey: string,
+    filters?: { status?: string; q?: string }
+  ): Promise<{ serverTime: string; reservations: AdminReservationItem[] }> {
+    const params = new URLSearchParams();
+    if (filters?.status && filters.status !== 'all') params.set('status', filters.status);
+    if (filters?.q?.trim()) params.set('q', filters.q.trim());
+    const qs = params.toString();
+    return requestJson(`/api/admin/reservations${qs ? `?${qs}` : ''}`, {
+      headers: { 'x-admin-key': adminKey },
+    });
+  },
+
+  cancelReservation(
+    adminKey: string,
+    code: string
+  ): Promise<{ code: string; showtimeId: number; releasedSeatIds: number[] }> {
+    return requestJson(`/api/admin/reservations/${encodeURIComponent(code)}/cancel`, {
+      method: 'POST',
+      headers: { 'x-admin-key': adminKey },
+    });
+  },
+
+  purgeExpiredHolds(adminKey: string): Promise<{ purgedCount: number }> {
+    return requestJson('/api/admin/holds/purge', {
+      method: 'POST',
+      headers: { 'x-admin-key': adminKey },
+    });
+  },
 };

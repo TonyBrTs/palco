@@ -249,7 +249,7 @@ export async function createReservation(
   const normalizedEmail = input.buyerEmail.trim().toLowerCase();
   const normalizedName = input.buyerName.trim();
 
-  // Step 1: Pre-validate holds and compute authoritative CRC total before invoking payment provider
+  // Pre-validate holds and compute authoritative CRC total before charging
   const snapshot = loadHeldSeatsForCheckout(
     db,
     input.showtimeId,
@@ -258,7 +258,7 @@ export async function createReservation(
     nowIso
   );
 
-  // Step 2: Charge payment outside DB write lock (Phase 2 async gateway compatible)
+  // Charge outside the DB write lock to keep async payment gateways non-blocking
   const chargeResult = await paymentProvider.charge({
     amountCrc: snapshot.totalCrc,
     currency: CURRENCY,
@@ -271,7 +271,7 @@ export async function createReservation(
     throw new ReservationError('PAYMENT_DECLINED', 402, chargeResult.reason);
   }
 
-  // Step 3: Atomically re-verify holds using fresh post-payment timestamp and commit reservation
+  // Re-verify holds with a fresh post-payment timestamp inside the write transaction
   const committedCode = withImmediateTransaction(db, () => {
     const commitIso = new Date(getNowMs()).toISOString();
     const verified = loadHeldSeatsForCheckout(

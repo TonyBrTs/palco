@@ -13,7 +13,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--vermilion)] text-[#FAF8F4] font-bold border border-[var(--vermilion)] hover:bg-[var(--vermilion-hover)] hover:border-[var(--vermilion-hover)]',
+    'bg-[var(--vermilion)] text-white font-bold border border-[var(--vermilion)] hover:bg-[var(--vermilion-hover)] hover:border-[var(--vermilion-hover)]',
   secondary:
     'bg-transparent text-[var(--text-primary)] font-medium border border-[var(--border-strong)] hover:bg-[var(--surface-2)] hover:border-[var(--text-primary)]',
   dark:

@@ -38,12 +38,19 @@ export function MobileMenu({ open, onClose }: MobileMenuProps) {
   };
 
   return (
-    <div
-      id="mobile-nav-panel"
-      role="dialog"
-      aria-label="Menú de navegación móvil"
-      className="no-print md:hidden fixed inset-x-0 top-16 z-40 border-b border-[var(--on-dark-border-strong)] bg-[var(--carbon)] px-5 py-6"
-    >
+    <div className="no-print md:hidden fixed inset-x-0 top-16 bottom-0 z-40">
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className="palco-backdrop-enter absolute inset-0 bg-black/65"
+      />
+      <div
+        id="mobile-nav-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menú de navegación móvil"
+        className="palco-slide-down relative border-b border-[var(--on-dark-border-strong)] bg-[var(--carbon)] px-5 py-6"
+      >
       <div className="mb-4 pb-3 border-b border-[var(--on-dark-border)]">
         <p className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[var(--on-dark-muted)]">
           CINEMA · COSTA RICA
@@ -114,6 +121,7 @@ export function MobileMenu({ open, onClose }: MobileMenuProps) {
             {reducedMotion ? 'Activo' : 'Normal'}
           </span>
         </button>
+      </div>
       </div>
     </div>
   );

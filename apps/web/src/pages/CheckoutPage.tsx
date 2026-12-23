@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  HOLD_TTL_SECONDS,
   TICKET_TYPE_LABELS,
   calculateSeatPriceCrc,
   formatCRC,
@@ -148,7 +149,7 @@ export function CheckoutPage() {
       {!loading && !error && data && (expired || mySeats.length === 0) && (
         <EmptyState
           title={expired ? 'Tu tiempo de reserva expiró' : 'No tienes campos apartados'}
-          description="Los campos apartados se liberan automáticamente al vencer los 7 minutos. Vuelve a la sala para seleccionarlos de nuevo."
+          description={`Los campos apartados se liberan automáticamente al vencer los ${Math.round(HOLD_TTL_SECONDS / 60)} minutos. Vuelve a la sala para seleccionarlos de nuevo.`}
           actionLabel="Volver a escoger campos"
           onAction={() => navigate(`/funcion/${data.showtime.id}`)}
         />
@@ -159,9 +160,10 @@ export function CheckoutPage() {
           <div className="border-b border-[var(--border-subtle)] pb-4">
             <Link
               to={`/funcion/${data.showtime.id}`}
-              className="inline-flex items-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)] mb-1"
+              className="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--vermilion-on-dark)] mb-1"
             >
-              Volver a la sala 3D
+              <span aria-hidden="true">←</span>
+              <span>Volver a la sala 3D</span>
             </Link>
             <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">
               Resumen y pago de entradas
@@ -182,8 +184,7 @@ export function CheckoutPage() {
           />
 
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6 items-start">
-            {/* Ticket types per seat */}
-            <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4">
+            <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-4">
               <div>
                 <h2 className="font-display text-xl font-semibold text-[var(--text-primary)]">
                   Tarifa por campo
@@ -201,7 +202,7 @@ export function CheckoutPage() {
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono-tabular text-base font-semibold text-[var(--accent-gold)]">
+                        <span className="font-mono-tabular text-base font-semibold text-[var(--vermilion-on-dark)]">
                           {seat.code}
                         </span>
                         <span className="rounded border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">
@@ -230,7 +231,7 @@ export function CheckoutPage() {
                             [seat.id]: e.target.value as TicketType,
                           }))
                         }
-                        className="min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 text-sm text-[var(--text-primary)]"
+                        className="min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 text-sm text-[var(--text-primary)]"
                       >
                         <option value="general">{TICKET_TYPE_LABELS.general}</option>
                         <option value="reduced">{TICKET_TYPE_LABELS.reduced} (-20%)</option>
@@ -248,17 +249,16 @@ export function CheckoutPage() {
                 <span className="text-sm font-medium text-[var(--text-secondary)]">
                   Total a pagar ({lineItems.length} {lineItems.length === 1 ? 'entrada' : 'entradas'})
                 </span>
-                <span className="font-mono-tabular text-2xl font-semibold text-[var(--accent-gold)]">
+                <span className="font-mono-tabular text-2xl font-semibold text-[var(--vermilion-on-dark)]">
                   {formatCRC(totalCrc)}
                 </span>
               </div>
             </section>
 
-            {/* Buyer & Simulated Payment Form */}
             <form
               onSubmit={handleSubmit}
               noValidate
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-5"
+              className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 space-y-5"
             >
               <h2 className="font-display text-xl font-semibold text-[var(--text-primary)]">
                 Datos del comprador
@@ -274,10 +274,10 @@ export function CheckoutPage() {
                     type="text"
                     required
                     autoComplete="name"
-                    placeholder="Ej. María Rojas"
+                    placeholder="Tu nombre completo"
                     value={buyerName}
                     onChange={(e) => setBuyerName(e.target.value)}
-                    className="w-full min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[#78756e]"
+                    className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--on-dark-muted)]"
                   />
                 </div>
 
@@ -290,24 +290,23 @@ export function CheckoutPage() {
                     type="email"
                     required
                     autoComplete="email"
-                    placeholder="Ej. maria@correo.com"
+                    placeholder="tu@correo.com"
                     value={buyerEmail}
                     onChange={(e) => setBuyerEmail(e.target.value)}
-                    className="w-full min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[#78756e]"
+                    className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--on-dark-muted)]"
                   />
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Te servirá para recuperar tu entrada digital en cualquier momento desde Buscar entrada.
+                    Te servirá para recuperar tu entrada digital en cualquier momento desde Mis entradas.
                   </p>
                 </div>
               </div>
 
-              {/* Simulated payment box */}
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-2)] p-4 space-y-3">
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-[var(--text-primary)]">
                     Pago simulado de prueba
                   </span>
-                  <span className="font-mono-tabular text-xs text-[var(--accent-gold)]">Fase 1</span>
+                  <span className="font-mono-tabular text-xs text-[var(--vermilion-on-dark)]">CRC (₡)</span>
                 </div>
                 <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   No se realiza ningún cobro real. Al confirmar se genera tu reserva definitiva en la base de datos y tu boleto con código QR firmado.

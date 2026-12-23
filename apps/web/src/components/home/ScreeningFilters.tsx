@@ -51,11 +51,10 @@ export function ScreeningFilters({
   return (
     <div className="space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[var(--on-light-border)]">
-        {/* Horizontal 4-day date selector */}
         <div
           role="tablist"
           aria-label="Seleccionar fecha de función"
-          className="palco-scroll-x flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0"
+          className="palco-scroll-x flex items-center gap-2 overflow-x-auto snap-x snap-mandatory pb-1 lg:pb-0"
         >
           {dayOptions.map((day, idx) => {
             const active = day.value === selectedDate;
@@ -72,7 +71,7 @@ export function ScreeningFilters({
                 tabIndex={active ? 0 : -1}
                 onClick={() => onSelectDate(day.value)}
                 onKeyDown={(e) => handleDateKeyDown(e, idx)}
-                className={`relative shrink-0 min-h-[46px] px-4 sm:px-5 rounded-[var(--radius-sm)] border font-mono-tabular text-[13px] sm:text-[14px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                className={`relative shrink-0 snap-start min-h-[46px] px-4 sm:px-5 rounded-[var(--radius-sm)] border font-mono-tabular text-[13px] sm:text-[14px] font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap ${
                   active
                     ? 'border-[var(--carbon)] bg-[var(--carbon)] text-[var(--paper)]'
                     : 'border-[var(--on-light-border-strong)] bg-transparent text-[var(--carbon)] hover:bg-[var(--on-light-surface)]'
@@ -90,11 +89,10 @@ export function ScreeningFilters({
           })}
         </div>
 
-        {/* Format filters: Todos, 2D, 3D, IMAX */}
         <div
           role="group"
           aria-label="Filtrar por formato"
-          className="flex items-center gap-1.5"
+          className="grid grid-cols-4 sm:flex sm:items-center gap-1.5"
         >
           {FORMAT_OPTIONS.map((opt) => {
             const active = formatFilter === opt.value;
@@ -104,9 +102,9 @@ export function ScreeningFilters({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectFormat(opt.value)}
-                className={`flex-1 sm:flex-none min-h-[44px] px-4 rounded-[var(--radius-sm)] border font-mono-tabular text-[13px] font-medium uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-3 sm:px-4 rounded-[var(--radius-sm)] border font-mono-tabular text-[12px] sm:text-[13px] font-medium uppercase tracking-[0.06em] transition-all duration-150 active:scale-[0.98] cursor-pointer ${
                   active
-                    ? 'border-[var(--vermilion)] bg-[var(--vermilion)] text-[#FAF8F4]'
+                    ? 'border-[var(--vermilion)] bg-[var(--vermilion)] text-white'
                     : 'border-[var(--on-light-border-strong)] bg-transparent text-[var(--carbon)] hover:bg-[var(--on-light-surface)]'
                 }`}
               >
@@ -117,7 +115,6 @@ export function ScreeningFilters({
         </div>
       </div>
 
-      {/* Dynamic summary of visible movies and screenings */}
       <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[12px] sm:text-[13px] text-[var(--on-light-muted)]">
         <p>
           <span className="font-semibold text-[var(--carbon)]">

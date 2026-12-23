@@ -2,6 +2,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.js';
 import { Card } from './components/ui/index.js';
 import { PreferencesProvider } from './lib/preferences.js';
+import { AdminPage } from './pages/AdminPage.js';
 import { CatalogPage } from './pages/CatalogPage.js';
 import { CheckoutPage } from './pages/CheckoutPage.js';
 import { ShowtimeSeatPage } from './pages/ShowtimeSeatPage.js';
@@ -41,6 +42,7 @@ export function App() {
           <Route path="/checkout/:showtimeId" element={<CheckoutPage />} />
           <Route path="/entrada" element={<TicketLookupPage />} />
           <Route path="/entrada/:code" element={<TicketPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>

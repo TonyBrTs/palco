@@ -1,12 +1,11 @@
 :root {
-  /* =========================================================
-     PALCO — The Cinema Edit · Core Color Tokens
-     ========================================================= */
+  /* Core brand colors (DESIGN.md) */
   --carbon: #11110f;
   --paper: #e9e5dc;
   --vermilion: #c64b35;
-  --vermilion-hover: #d75740;
+  --vermilion-hover: #b3402b;
   --vermilion-dark: #a63b27;
+  --vermilion-on-dark: #e86a54; /* >= 4.85:1 on #252521, 5.96:1 on #11110F */
   --stone: #77766f;
   --elevated: #252521;
   --muted-paper: #b9b3a8;
@@ -47,7 +46,7 @@
   --accent-gold-hover: var(--vermilion-hover);
   --accent-gold-muted: rgba(198, 75, 53, 0.16);
   --accent-gold-border: rgba(198, 75, 53, 0.55);
-  --accent-gold-ink: #faf8f4;
+  --accent-gold-ink: #ffffff;
 
   --text-primary: var(--on-dark-primary);
   --text-secondary: var(--on-dark-secondary);
@@ -128,7 +127,7 @@
   --status-error-border: #c64b35;
 }
 
-/* Dark auditorium scope (3D / 2D seat selection — PALCO The Cinema Edit) */
+/* Dark auditorium scope (3D / 2D seat selection) */
 .theme-sala {
   color-scheme: dark;
   --bg-base: var(--carbon);
@@ -142,7 +141,7 @@
   --accent-gold-hover: var(--vermilion-hover);
   --accent-gold-muted: rgba(198, 75, 53, 0.16);
   --accent-gold-border: rgba(198, 75, 53, 0.55);
-  --accent-gold-ink: #faf8f4;
+  --accent-gold-ink: #ffffff;
   --text-primary: var(--paper);
   --text-secondary: var(--muted-paper);
   --text-muted: #98948b;

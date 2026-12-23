@@ -56,7 +56,6 @@ export function MovieScheduleRow({
         isHighlighted ? 'bg-[#E3DED3]/65' : ''
       }`}
     >
-      {/* Expandable movie summary header */}
       <button
         type="button"
         aria-expanded={expanded}
@@ -65,7 +64,6 @@ export function MovieScheduleRow({
         className="w-full py-5 sm:py-6 px-2 sm:px-3 flex items-center justify-between gap-4 text-left hover:bg-[#E0DBD0]/65 transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-4 sm:gap-5 min-w-0">
-          {/* Poster thumbnail */}
           <div className="w-12 sm:w-14 aspect-[2/3] shrink-0 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--on-light-border-strong)] bg-[var(--carbon)]">
             {showPhoto && media ? (
               <img
@@ -85,7 +83,6 @@ export function MovieScheduleRow({
             )}
           </div>
 
-          {/* Title + concise editorial metadata */}
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h3 className="font-display text-[20px] sm:text-[26px] leading-[1.05] text-[var(--carbon)]">
@@ -115,7 +112,6 @@ export function MovieScheduleRow({
           </div>
         </div>
 
-        {/* Right: available functions indicator + expand chevron */}
         <div className="flex items-center gap-3 sm:gap-5 shrink-0">
           <div className="hidden sm:flex flex-col items-end">
             <span className="font-mono-tabular text-[13px] font-semibold text-[var(--carbon)]">
@@ -153,7 +149,6 @@ export function MovieScheduleRow({
         </div>
       </button>
 
-      {/* Smooth vertical accordion body */}
       <div
         id={panelId}
         className="palco-accordion-panel"
@@ -161,7 +156,6 @@ export function MovieScheduleRow({
       >
         <div className="palco-accordion-inner">
           <div className="px-2 sm:px-3 pb-6 pt-1 space-y-2.5">
-            {/* Column labels on desktop */}
             <div
               aria-hidden="true"
               className="hidden md:grid md:grid-cols-[140px_1fr_110px_180px_190px] gap-4 px-5 pb-1 font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-[var(--on-light-muted)]"

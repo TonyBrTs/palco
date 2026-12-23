@@ -37,7 +37,7 @@ export function Alert({
         <button
           type="button"
           onClick={onDismiss}
-          className="text-sm underline underline-offset-2 opacity-85 hover:opacity-100 cursor-pointer shrink-0 min-h-[32px] px-1"
+          className="inline-flex items-center justify-center text-sm underline underline-offset-2 opacity-90 hover:opacity-100 cursor-pointer shrink-0 min-h-[44px] min-w-[44px] px-2"
         >
           Cerrar
         </button>

@@ -12,6 +12,18 @@ import {
 import { openDatabase, type DatabaseSync } from './db/connection.js';
 import { initializeSchema } from './db/schema.js';
 import { seedIfEmpty } from './db/seed.js';
+import {
+  AdminError,
+  cancelAdminReservation,
+  createAdminMovie,
+  createAdminShowtime,
+  deleteAdminMovie,
+  deleteAdminShowtime,
+  getAdminOverview,
+  listAdminReservations,
+  listAdminShowtimes,
+  verifyAdminKey,
+} from './services/admin.js';
 import { getMovieBySlug, listMovies } from './services/catalog.js';
 import {
   HoldError,
@@ -34,6 +46,7 @@ import { ShowtimeWsHub } from './ws/hub.js';
 export interface BuildServerOptions {
   dbPath?: string;
   qrSecret?: string;
+  adminKey?: string;
   cleanupIntervalMs?: number;
   paymentProvider?: PaymentProvider;
   logger?: boolean;
@@ -81,6 +94,9 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
     throw new Error('PALCO_QR_SECRET es obligatorio en producción.');
   }
   const qrSecret = options.qrSecret ?? envSecret ?? 'palco-local-dev-qr-secret-change-in-prod';
+  const adminKey =
+    options.adminKey ?? process.env.PALCO_ADMIN_KEY?.trim() ?? 'palco-admin-2026';
+  const usingDefaultAdminKey = !options.adminKey && !process.env.PALCO_ADMIN_KEY?.trim();
   if (!options.qrSecret && !envSecret && options.logger) {
     console.warn('[Palco] Usando clave QR de desarrollo local; configura PALCO_QR_SECRET en producción.');
   }
@@ -118,7 +134,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
 
   // Error handler for domain & validation errors
   app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof HoldError || error instanceof ReservationError) {
+    if (error instanceof HoldError || error instanceof ReservationError || error instanceof AdminError) {
       return reply.status(error.httpStatus).send({
         error: { code: error.code, message: error.message },
       });
@@ -390,6 +406,112 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
       });
     }
     return verifyReservationQr(db, request.params.code, request.query.sig ?? '', qrSecret);
+  });
+
+  // =========================================================================
+  // Admin Console API (protected by x-admin-key header)
+  // =========================================================================
+  const allowAdminAuthAttempt = createRateLimiter(20, 60_000);
+  const requireAdmin = (provided: string | undefined, ip: string) => {
+    if (!allowAdminAuthAttempt(`admin:${ip}`)) {
+      throw new AdminError('UNAUTHORIZED', 429, 'Demasiados intentos de acceso. Espera un momento.');
+    }
+    if (!verifyAdminKey(provided, adminKey)) {
+      throw new AdminError('UNAUTHORIZED', 401, 'Clave de administración incorrecta.');
+    }
+  };
+
+  app.get('/api/admin/auth/status', async (request) => {
+    const provided = readHeader(request.headers['x-admin-key']);
+    const authenticated = provided ? verifyAdminKey(provided, adminKey) : false;
+    return {
+      authenticated,
+      demoMode: usingDefaultAdminKey,
+    };
+  });
+
+  app.get('/api/admin/overview', async (request) => {
+    requireAdmin(readHeader(request.headers['x-admin-key']), request.ip);
+    return getAdminOverview(db);
+  });
+
+  app.get('/api/admin/showtimes', async (request) => {
+    requireAdmin(readHeader(request.headers['x-admin-key']), request.ip);
+    return {
+      serverTime: new Date().toISOString(),
+      showtimes: listAdminShowtimes(db),
+    };
+  });
+
+  app.post('/api/admin/showtimes', async (request, reply) => {
+    requireAdmin(readHeader(request.headers['x-admin-key']), request.ip);
+    const created = createAdminShowtime(db, request.body);
+    return reply.status(201).send(created);
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/admin/showtimes/:id', async (request) => {
+    requireAdmin(readHeader(request.headers['x-admin-key']), request.ip);
+    const showtimeId = parsePositiveInt(request.params.id);
+    if (!showtimeId) {
+      throw new AdminError('VALIDATION_ERROR', 400, 'ID de función inválido.');
+    }
+    return deleteAdminShowtime(db, showtimeId);
+  });
+
+  app.post('/api/admin/movies', async (request, reply) => {
+    requireAdmin(readHeader(request.headers['x-admin-key']), request.ip);
+    const created = createAdminMovie(db, request.body);
+    return reply.status(201).send(created);
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/admin/movies/:id', async (request) => {
+    requireAdmin(readHeader(request.headers['x-admin-key']), request.ip);
+    const movieId = parsePositiveInt(request.params.id);
+    if (!movieId) {
+      throw new AdminError('VALIDATION_ERROR', 400, 'ID de película inválido.');
+    }
+    return deleteAdminMovie(db, movieId);
+  });
+
+  app.get<{ Querystring: { status?: string; q?: string } }>('/api/admin/reservations', async (request) => {
+    requireAdmin(readHeader(request.headers['x-admin-key']), request.ip);
+    return {
+      serverTime: new Date().toISOString(),
+      reservations: listAdminReservations(db, {
+        status: request.query.status,
+        q: request.query.q,
+      }),
+    };
+  });
+
+  app.post<{ Params: { code: string } }>('/api/admin/reservations/:code/cancel', async (request) => {
+    requireAdmin(readHeader(request.headers['x-admin-key']), request.ip);
+    const result = cancelAdminReservation(db, request.params.code);
+    if (result.releasedSeatIds.length > 0) {
+      hub.broadcastSeatsUpdated(
+        result.showtimeId,
+        result.releasedSeatIds.map((seatId) => ({ seatId, status: 'available' as const }))
+      );
+    }
+    return result;
+  });
+
+  app.post('/api/admin/holds/purge', async (request) => {
+    requireAdmin(readHeader(request.headers['x-admin-key']), request.ip);
+    const purged = purgeExpiredHolds(db);
+    const byShowtime = new Map<number, number[]>();
+    for (const item of purged) {
+      const list = byShowtime.get(item.showtimeId) ?? [];
+      list.push(item.seatId);
+      byShowtime.set(item.showtimeId, list);
+    }
+    for (const [showtimeId, seatIds] of byShowtime.entries()) {
+      hub.broadcastSeatsUpdated(
+        showtimeId,
+        seatIds.map((seatId) => ({ seatId, status: 'available' as const }))
+      );
+    }
+    return { purgedCount: purged.length };
   });
 
   // Optional all-in-one SPA static serving (production / Docker / Render)

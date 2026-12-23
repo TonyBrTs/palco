@@ -53,79 +53,71 @@ export function ShowtimeItem({
   const isSoldOut = availability.level === 'soldout';
   const isLimited = availability.level === 'limited';
 
+  const formatBadgeClass =
+    showtime.format === 'IMAX'
+      ? 'border-[var(--vermilion)] bg-[var(--vermilion)]/10 text-[var(--vermilion-dark)]'
+      : 'border-[var(--on-light-border-strong)] bg-transparent text-[var(--on-light-secondary)]';
+
   return (
     <div
-      className={`grid grid-cols-1 md:grid-cols-[140px_1fr_110px_180px_190px] items-start md:items-center gap-3 md:gap-4 px-4 sm:px-5 py-4 rounded-[var(--radius-sm)] border transition-colors ${
+      className={`rounded-[var(--radius-sm)] border px-4 sm:px-5 py-4 ${
         isSoldOut
           ? 'border-[var(--on-light-border)] bg-[var(--on-light-surface)]/70 text-[var(--on-light-muted)]'
-          : 'border-[var(--on-light-border)] bg-[#F2EEE6] hover:border-[var(--carbon)]/45 text-[var(--on-light-primary)]'
+          : 'palco-lift border-[var(--on-light-border)] bg-[#F2EEE6] hover:border-[var(--carbon)]/50 text-[var(--on-light-primary)]'
       }`}
     >
-      {/* Local Costa Rica time */}
-      <div className="flex items-baseline gap-1.5">
-        <span
-          className={`font-mono-tabular text-[22px] sm:text-[24px] font-semibold leading-none tracking-[-0.02em] ${
-            isSoldOut ? 'line-through text-[var(--on-light-muted)]' : 'text-[var(--carbon)]'
-          }`}
-        >
-          {time.main}
-        </span>
-        <span className="font-mono-tabular text-[12px] text-[var(--on-light-muted)]">
-          {time.period}
-        </span>
-      </div>
+      <div className="flex flex-col gap-3 md:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-baseline gap-1">
+              <span
+                className={`font-mono-tabular text-[22px] font-semibold leading-none tracking-[-0.02em] ${
+                  isSoldOut ? 'line-through text-[var(--on-light-muted)]' : 'text-[var(--carbon)]'
+                }`}
+              >
+                {time.main}
+              </span>
+              <span className="font-mono-tabular text-[11px] text-[var(--on-light-muted)]">
+                {time.period}
+              </span>
+            </div>
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-[var(--radius-sm)] font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.08em] border ${formatBadgeClass}`}
+            >
+              {showtime.format}
+            </span>
+          </div>
 
-      {/* Auditorium + Format */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-[15px] font-medium text-[var(--on-light-primary)]">
-          {showtime.hallName}
-        </span>
-        <span
-          className={`inline-flex items-center px-2 py-0.5 rounded-[var(--radius-sm)] font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.08em] border ${
-            showtime.format === 'IMAX'
-              ? 'border-[var(--vermilion)] bg-[var(--vermilion)]/10 text-[var(--vermilion-dark)]'
-              : 'border-[var(--on-light-border-strong)] bg-transparent text-[var(--on-light-secondary)]'
-          }`}
-        >
-          {showtime.format}
-        </span>
-      </div>
+          <span className="font-mono-tabular text-[16px] font-semibold text-[var(--on-light-primary)]">
+            {formatCRC(showtime.basePriceCrc)}
+          </span>
+        </div>
 
-      {/* Price in CRC */}
-      <div className="font-mono-tabular text-[15px] font-semibold text-[var(--on-light-primary)]">
-        {formatCRC(showtime.basePriceCrc)}
-      </div>
-
-      {/* Availability status + free seats count (text + visual cue, never color alone) */}
-      <div className="flex flex-row md:flex-col items-center md:items-start justify-between md:justify-center gap-1">
-        <span
-          className={`inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] font-mono-tabular ${
-            isSoldOut
-              ? 'text-[var(--on-light-muted)]'
-              : isLimited
-                ? 'text-[var(--vermilion-dark)]'
-                : 'text-[#1F5C43]'
-          }`}
-        >
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] pt-2 border-t border-[var(--on-light-border)]">
+          <span className="font-medium text-[var(--on-light-primary)]">{showtime.hallName}</span>
           <span
-            aria-hidden="true"
-            className={`h-2 w-2 rounded-full ${
+            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] font-mono-tabular ${
               isSoldOut
-                ? 'bg-[var(--stone)]'
+                ? 'text-[var(--on-light-muted)]'
                 : isLimited
-                  ? 'bg-[var(--vermilion)]'
-                  : 'bg-[#1F5C43]'
+                  ? 'text-[var(--vermilion-dark)]'
+                  : 'text-[#1F5C43]'
             }`}
-          />
-          {availability.label}
-        </span>
-        <span className="font-mono-tabular text-[12px] text-[var(--on-light-muted)]">
-          {availability.seatsText}
-        </span>
-      </div>
+          >
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 rounded-full ${
+                isSoldOut
+                  ? 'bg-[var(--stone)]'
+                  : isLimited
+                    ? 'bg-[var(--vermilion)]'
+                    : 'bg-[#1F5C43]'
+              }`}
+            />
+            {availability.label} · {showtime.availableSeats}
+          </span>
+        </div>
 
-      {/* Direct action to 3D seat selection */}
-      <div className="w-full md:w-auto md:justify-self-end">
         <button
           type="button"
           disabled={isSoldOut}
@@ -136,15 +128,92 @@ export function ShowtimeItem({
               : `Escoger asiento para ${movieTitle} a las ${time.full} en ${showtime.format}`
           }
           onClick={() => onSelectShowtime(showtime)}
-          className={`w-full md:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-sm)] text-[13px] font-bold uppercase tracking-[0.05em] transition-colors ${
+          className={`w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-sm)] text-[13px] font-bold uppercase tracking-[0.05em] transition-all active:scale-[0.985] ${
             isSoldOut
               ? 'border border-[var(--on-light-border)] bg-transparent text-[var(--on-light-muted)] cursor-not-allowed'
-              : 'bg-[var(--carbon)] text-[var(--paper)] hover:bg-[var(--vermilion)] hover:text-[#FAF8F4] cursor-pointer'
+              : 'bg-[var(--carbon)] text-[var(--paper)] hover:bg-[var(--vermilion)] hover:text-white cursor-pointer'
           }`}
         >
           <span>{isSoldOut ? 'Agotada' : 'Escoger asiento'}</span>
-          {!isSoldOut && <span aria-hidden="true">→</span>}
         </button>
+      </div>
+
+      <div className="hidden md:grid md:grid-cols-[140px_1fr_110px_180px_190px] items-center gap-4">
+        <div className="flex items-baseline gap-1.5">
+          <span
+            className={`font-mono-tabular text-[24px] font-semibold leading-none tracking-[-0.02em] ${
+              isSoldOut ? 'line-through text-[var(--on-light-muted)]' : 'text-[var(--carbon)]'
+            }`}
+          >
+            {time.main}
+          </span>
+          <span className="font-mono-tabular text-[12px] text-[var(--on-light-muted)]">
+            {time.period}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-[15px] font-medium text-[var(--on-light-primary)]">
+            {showtime.hallName}
+          </span>
+          <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-[var(--radius-sm)] font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.08em] border ${formatBadgeClass}`}
+          >
+            {showtime.format}
+          </span>
+        </div>
+
+        <div className="font-mono-tabular text-[15px] font-semibold text-[var(--on-light-primary)]">
+          {formatCRC(showtime.basePriceCrc)}
+        </div>
+
+        <div className="flex flex-col items-start justify-center gap-1">
+          <span
+            className={`inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] font-mono-tabular ${
+              isSoldOut
+                ? 'text-[var(--on-light-muted)]'
+                : isLimited
+                  ? 'text-[var(--vermilion-dark)]'
+                  : 'text-[#1F5C43]'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 rounded-full ${
+                isSoldOut
+                  ? 'bg-[var(--stone)]'
+                  : isLimited
+                    ? 'bg-[var(--vermilion)]'
+                    : 'bg-[#1F5C43]'
+              }`}
+            />
+            {availability.label}
+          </span>
+          <span className="font-mono-tabular text-[12px] text-[var(--on-light-muted)]">
+            {availability.seatsText}
+          </span>
+        </div>
+
+        <div className="justify-self-end">
+          <button
+            type="button"
+            disabled={isSoldOut}
+            aria-disabled={isSoldOut || undefined}
+            aria-label={
+              isSoldOut
+                ? `${movieTitle} a las ${time.full}, función agotada`
+                : `Escoger asiento para ${movieTitle} a las ${time.full} en ${showtime.format}`
+            }
+            onClick={() => onSelectShowtime(showtime)}
+            className={`inline-flex items-center justify-center min-h-[44px] px-4 rounded-[var(--radius-sm)] text-[13px] font-bold uppercase tracking-[0.05em] transition-all active:scale-[0.98] ${
+              isSoldOut
+                ? 'border border-[var(--on-light-border)] bg-transparent text-[var(--on-light-muted)] cursor-not-allowed'
+                : 'bg-[var(--carbon)] text-[var(--paper)] hover:bg-[var(--vermilion)] hover:text-white cursor-pointer'
+            }`}
+          >
+            <span>{isSoldOut ? 'Agotada' : 'Escoger asiento'}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

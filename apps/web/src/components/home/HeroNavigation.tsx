@@ -22,48 +22,47 @@ export function HeroNavigation({
 
   return (
     <div
-      className="flex flex-wrap items-center gap-4 sm:gap-5"
+      className="flex flex-wrap items-center justify-between sm:justify-start gap-3 sm:gap-5 w-full lg:w-auto"
       aria-label="Navegación de películas destacadas"
     >
-      {/* Numeric editorial counter */}
-      <div className="font-mono-tabular text-[13px] tracking-[0.12em] text-[var(--paper)]">
-        <span className="font-semibold">{currentLabel}</span>
-        <span className="mx-1.5 text-[var(--on-dark-muted)]">/</span>
-        <span className="text-[var(--on-dark-muted)]">{totalLabel}</span>
+      <div className="flex items-center gap-3 sm:gap-4">
+        <div className="font-mono-tabular text-[13px] tracking-[0.12em] text-[var(--paper)] shrink-0">
+          <span className="font-semibold">{currentLabel}</span>
+          <span className="mx-1.5 text-[var(--on-dark-muted)]">/</span>
+          <span className="text-[var(--on-dark-muted)]">{totalLabel}</span>
+        </div>
+
+        <div className="flex items-center gap-1" role="group" aria-label="Elegir película destacada">
+          {movies.map((movie, idx) => {
+            const active = idx === activeIndex;
+            return (
+              <button
+                key={movie.slug}
+                type="button"
+                onClick={() => onSelectIndex(idx)}
+                aria-label={`Destacar ${movie.title}`}
+                aria-current={active ? 'true' : undefined}
+                className="group min-h-[44px] min-w-[32px] sm:min-w-[40px] px-1 cursor-pointer inline-flex items-center justify-center"
+              >
+                <span
+                  className={`block h-[3px] rounded-[1px] transition-all duration-250 ${
+                    active
+                      ? 'w-7 sm:w-8 bg-[var(--vermilion)]'
+                      : 'w-4 bg-[var(--paper)]/35 group-hover:bg-[var(--paper)]/70'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Position indicator bars */}
-      <div className="flex items-center gap-1.5" role="group" aria-label="Elegir película destacada">
-        {movies.map((movie, idx) => {
-          const active = idx === activeIndex;
-          return (
-            <button
-              key={movie.slug}
-              type="button"
-              onClick={() => onSelectIndex(idx)}
-              aria-label={`Destacar ${movie.title}`}
-              aria-current={active ? 'true' : undefined}
-              className="group py-3 px-0.5 cursor-pointer flex items-center"
-            >
-              <span
-                className={`block h-[3px] rounded-[1px] transition-all duration-200 ${
-                  active
-                    ? 'w-8 bg-[var(--vermilion)]'
-                    : 'w-4 bg-[var(--paper)]/35 group-hover:bg-[var(--paper)]/70'
-                }`}
-              />
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Previous / Next arrow buttons */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
           onClick={onPrev}
           aria-label="Película anterior"
-          className="inline-flex items-center justify-center h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--paper)]/30 bg-[var(--carbon)]/75 text-[var(--paper)] hover:border-[var(--paper)] hover:bg-[var(--elevated)] transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--paper)]/30 bg-[var(--carbon)]/75 text-[var(--paper)] hover:border-[var(--paper)] hover:bg-[var(--elevated)] active:scale-95 transition-all cursor-pointer"
         >
           <svg
             width="18"
@@ -85,7 +84,7 @@ export function HeroNavigation({
           type="button"
           onClick={onNext}
           aria-label="Siguiente película"
-          className="inline-flex items-center justify-center h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--paper)]/30 bg-[var(--carbon)]/75 text-[var(--paper)] hover:border-[var(--paper)] hover:bg-[var(--elevated)] transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--paper)]/30 bg-[var(--carbon)]/75 text-[var(--paper)] hover:border-[var(--paper)] hover:bg-[var(--elevated)] active:scale-95 transition-all cursor-pointer"
         >
           <svg
             width="18"

@@ -15,11 +15,11 @@ export function SectionLabel({
     tone === 'light'
       ? 'text-[var(--on-light-muted)]'
       : tone === 'vermilion'
-        ? 'text-[#FAF8F4]/85'
+        ? 'text-white'
         : 'text-[var(--on-dark-muted)]';
 
   const accentTone =
-    tone === 'vermilion' ? 'bg-[#FAF8F4]' : 'bg-[var(--vermilion)]';
+    tone === 'vermilion' ? 'bg-white' : 'bg-[var(--vermilion)]';
 
   return (
     <p

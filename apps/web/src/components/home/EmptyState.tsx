@@ -31,7 +31,7 @@ export function EmptyState({
     >
       <p
         className={`font-mono-tabular text-[11px] uppercase tracking-[0.16em] ${
-          isLight ? 'text-[var(--vermilion-dark)]' : 'text-[var(--vermilion)]'
+          isLight ? 'text-[var(--vermilion-dark)]' : 'text-[var(--vermilion-on-dark)]'
         }`}
       >
         Sin resultados

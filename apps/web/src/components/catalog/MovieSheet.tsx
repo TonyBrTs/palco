@@ -76,7 +76,7 @@ export function MovieSheet({
           <div className="pt-2 space-y-3">
             <p className="text-[16px] font-bold text-white">
               {showingSelectedDay
-                ? `Horarios — ${selectedDayLabel}`
+                ? `Horarios · ${selectedDayLabel}`
                 : 'Próximos horarios disponibles'}
             </p>
 

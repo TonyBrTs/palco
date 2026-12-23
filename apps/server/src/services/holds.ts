@@ -263,7 +263,7 @@ export function acquireSeatHold(
       );
     }
 
-    // Reuse existing session hold expiration so adding seats cannot extend the 7-minute timer
+    // Reuse existing session hold expiration so adding seats cannot extend the hold timer
     const expiresAt =
       currentSessionHolds.length > 0
         ? String(currentSessionHolds[0].expires_at)

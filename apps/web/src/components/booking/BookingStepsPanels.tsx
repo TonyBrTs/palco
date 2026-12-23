@@ -11,9 +11,6 @@ import { formatCostaRicaDateLong, formatCostaRicaTime } from '../../lib/session.
 import { SectionLabel } from '../ui/index.js';
 import { CONCESSION_ITEMS, type BookingStep } from './bookingTypes.js';
 
-/* =========================================================
-   Step 01 — USUARIO
-   ========================================================= */
 interface UserStepPanelProps {
   data: ShowtimeSeatsResponse;
   buyerName: string;
@@ -39,11 +36,11 @@ export function UserStepPanel({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
+    <div className="palco-step-enter grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-6 sm:p-8 space-y-6"
+        className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-5 sm:p-8 space-y-6"
       >
         <div className="space-y-1.5 border-b border-[var(--on-dark-border)] pb-4">
           <SectionLabel index="01">USUARIO</SectionLabel>
@@ -68,7 +65,7 @@ export function UserStepPanel({
               type="text"
               required
               autoComplete="name"
-              placeholder="Ej. María Rojas"
+              placeholder="Tu nombre completo"
               value={buyerName}
               onChange={(e) => onChangeName(e.target.value)}
               className="w-full min-h-[46px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] px-3.5 text-[15px] text-[var(--paper)] placeholder:text-[var(--on-dark-muted)]"
@@ -87,7 +84,7 @@ export function UserStepPanel({
               type="email"
               required
               autoComplete="email"
-              placeholder="Ej. maria@correo.com"
+              placeholder="tu@correo.com"
               value={buyerEmail}
               onChange={(e) => onChangeEmail(e.target.value)}
               className="w-full min-h-[46px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] px-3.5 text-[15px] text-[var(--paper)] placeholder:text-[var(--on-dark-muted)]"
@@ -104,12 +101,12 @@ export function UserStepPanel({
           </div>
         )}
 
-        <div className="pt-2 flex items-center justify-end">
+        <div className="pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-end">
           <button
             type="submit"
-            className="btn-primary uppercase tracking-[0.06em] text-[13px]"
+            className="btn-primary w-full sm:w-auto uppercase tracking-[0.06em] text-[13px]"
           >
-            Continuar a Entradas →
+            Continuar a Entradas
           </button>
         </div>
       </form>
@@ -119,9 +116,6 @@ export function UserStepPanel({
   );
 }
 
-/* =========================================================
-   Step 02 — ENTRADAS
-   ========================================================= */
 interface TicketsStepPanelProps {
   data: ShowtimeSeatsResponse;
   generalCount: number;
@@ -158,8 +152,8 @@ export function TicketsStepPanel({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
-      <div className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-6 sm:p-8 space-y-6">
+    <div className="palco-step-enter grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
+      <div className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-5 sm:p-8 space-y-6">
         <div className="space-y-1.5 border-b border-[var(--on-dark-border)] pb-4">
           <SectionLabel index="02">ENTRADAS</SectionLabel>
           <h2 className="font-display text-[24px] sm:text-[28px] leading-tight text-[var(--paper)]">
@@ -171,13 +165,12 @@ export function TicketsStepPanel({
         </div>
 
         <div className="divide-y divide-[var(--on-dark-border)]">
-          {/* General ticket row */}
-          <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="text-[17px] font-bold text-[var(--paper)]">
+          <div className="py-4 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <h3 className="text-[16px] sm:text-[17px] font-bold text-[var(--paper)]">
                 {TICKET_TYPE_LABELS.general}
               </h3>
-              <p className="text-[13px] text-[var(--on-dark-secondary)]">
+              <p className="text-[12px] sm:text-[13px] text-[var(--on-dark-secondary)]">
                 Tarifa estándar · Formato {data.showtime.format}
               </p>
               <p className="mt-1 font-mono-tabular text-[15px] font-semibold text-[var(--paper)]">
@@ -185,17 +178,17 @@ export function TicketsStepPanel({
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
               <button
                 type="button"
                 aria-label="Quitar entrada General"
                 disabled={generalCount <= 0}
                 onClick={() => updateGeneral(-1)}
-                className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--paper)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--paper)] active:scale-95 transition-all disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
               >
                 −
               </button>
-              <span className="font-mono-tabular text-[18px] font-semibold text-[var(--paper)] w-8 text-center">
+              <span className="font-mono-tabular text-[18px] font-semibold text-[var(--paper)] w-7 text-center">
                 {generalCount}
               </span>
               <button
@@ -203,20 +196,19 @@ export function TicketsStepPanel({
                 aria-label="Agregar entrada General"
                 disabled={totalSelected >= MAX_SEATS_PER_ORDER}
                 onClick={() => updateGeneral(1)}
-                className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--vermilion)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--vermilion)] active:scale-95 transition-all disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
               >
                 +
               </button>
             </div>
           </div>
 
-          {/* Reduced ticket row */}
-          <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="text-[17px] font-bold text-[var(--paper)]">
+          <div className="py-4 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <h3 className="text-[16px] sm:text-[17px] font-bold text-[var(--paper)]">
                 {TICKET_TYPE_LABELS.reduced}
               </h3>
-              <p className="text-[13px] text-[var(--on-dark-secondary)]">
+              <p className="text-[12px] sm:text-[13px] text-[var(--on-dark-secondary)]">
                 Tarifa preferencial con 20% de descuento
               </p>
               <p className="mt-1 font-mono-tabular text-[15px] font-semibold text-[var(--paper)]">
@@ -224,17 +216,17 @@ export function TicketsStepPanel({
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
               <button
                 type="button"
                 aria-label="Quitar entrada Niño o Adulto Mayor"
                 disabled={reducedCount <= 0}
                 onClick={() => updateReduced(-1)}
-                className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--paper)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--paper)] active:scale-95 transition-all disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
               >
                 −
               </button>
-              <span className="font-mono-tabular text-[18px] font-semibold text-[var(--paper)] w-8 text-center">
+              <span className="font-mono-tabular text-[18px] font-semibold text-[var(--paper)] w-7 text-center">
                 {reducedCount}
               </span>
               <button
@@ -242,7 +234,7 @@ export function TicketsStepPanel({
                 aria-label="Agregar entrada Niño o Adulto Mayor"
                 disabled={totalSelected >= MAX_SEATS_PER_ORDER}
                 onClick={() => updateReduced(1)}
-                className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--vermilion)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--vermilion)] active:scale-95 transition-all disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
               >
                 +
               </button>
@@ -265,17 +257,21 @@ export function TicketsStepPanel({
           </div>
         )}
 
-        <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={onBack} className="btn-secondary text-[13px] uppercase tracking-[0.06em]">
+        <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="btn-secondary w-full sm:w-auto text-[13px] uppercase tracking-[0.06em]"
+          >
             ← Usuario
           </button>
           <button
             type="button"
             disabled={totalSelected === 0}
             onClick={onNext}
-            className="btn-primary text-[13px] uppercase tracking-[0.06em]"
+            className="btn-primary w-full sm:w-auto text-[13px] uppercase tracking-[0.06em]"
           >
-            Elegir {totalSelected} {totalSelected === 1 ? 'asiento' : 'asientos'} →
+            Elegir {totalSelected} {totalSelected === 1 ? 'asiento' : 'asientos'}
           </button>
         </div>
       </div>
@@ -291,9 +287,6 @@ export function TicketsStepPanel({
   );
 }
 
-/* =========================================================
-   Step 04 — ALIMENTOS Y BEBIDAS
-   ========================================================= */
 interface ConcessionsStepPanelProps {
   data: ShowtimeSeatsResponse;
   mySeats: SeatWithStatus[];
@@ -322,8 +315,8 @@ export function ConcessionsStepPanel({
   const concessionsCount = Object.values(concessions).reduce((sum, q) => sum + q, 0);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
-      <div className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-6 sm:p-8 space-y-6">
+    <div className="palco-step-enter grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
+      <div className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-5 sm:p-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[var(--on-dark-border)] pb-4">
           <div className="space-y-1.5">
             <SectionLabel index="04">ALIMENTOS Y BEBIDAS</SectionLabel>
@@ -337,7 +330,7 @@ export function ConcessionsStepPanel({
           <button
             type="button"
             onClick={onSkip}
-            className="font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--on-dark-secondary)] hover:text-[var(--vermilion)] underline self-start sm:self-auto min-h-[44px] cursor-pointer"
+            className="font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--on-dark-secondary)] hover:text-[var(--vermilion-on-dark)] underline self-start sm:self-auto min-h-[44px] cursor-pointer"
           >
             Omitir alimentos
           </button>
@@ -349,14 +342,14 @@ export function ConcessionsStepPanel({
             return (
               <article
                 key={item.id}
-                className={`rounded-[var(--radius-sm)] border p-4 flex flex-col justify-between gap-4 transition-colors ${
+                className={`palco-lift rounded-[var(--radius-sm)] border p-4 flex flex-col justify-between gap-4 transition-colors ${
                   qty > 0
                     ? 'border-[var(--vermilion)] bg-[var(--carbon)]'
                     : 'border-[var(--on-dark-border)] bg-[var(--carbon)]/75'
                 }`}
               >
                 <div className="space-y-1.5">
-                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[var(--vermilion)]">
+                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[var(--vermilion-on-dark)]">
                     {item.category}
                   </p>
                   <h3 className="text-[16px] font-bold text-[var(--paper)]">{item.name}</h3>
@@ -376,7 +369,7 @@ export function ConcessionsStepPanel({
                       aria-label={`Quitar ${item.name}`}
                       disabled={qty <= 0}
                       onClick={() => onChangeQuantity(item.id, Math.max(0, qty - 1))}
-                      className="h-10 w-10 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular hover:border-[var(--paper)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                      className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular hover:border-[var(--paper)] active:scale-95 transition-all disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                     >
                       −
                     </button>
@@ -388,7 +381,7 @@ export function ConcessionsStepPanel({
                       aria-label={`Agregar ${item.name}`}
                       disabled={qty >= 8}
                       onClick={() => onChangeQuantity(item.id, Math.min(8, qty + 1))}
-                      className="h-10 w-10 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular hover:border-[var(--vermilion)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                      className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular hover:border-[var(--vermilion)] active:scale-95 transition-all disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                     >
                       +
                     </button>
@@ -399,18 +392,22 @@ export function ConcessionsStepPanel({
           })}
         </div>
 
-        <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={onBack} className="btn-secondary text-[13px] uppercase tracking-[0.06em]">
+        <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="btn-secondary w-full sm:w-auto text-[13px] uppercase tracking-[0.06em]"
+          >
             ← Volver a Asientos
           </button>
           <button
             type="button"
             onClick={onNext}
-            className="btn-primary text-[13px] uppercase tracking-[0.06em]"
+            className="btn-primary w-full sm:w-auto text-[13px] uppercase tracking-[0.06em]"
           >
             {concessionsCount > 0
-              ? `Continuar al pago (${concessionsCount} ${concessionsCount === 1 ? 'producto' : 'productos'}) →`
-              : 'Continuar a Confirmación y Pago →'}
+              ? `Continuar al pago (${concessionsCount} ${concessionsCount === 1 ? 'producto' : 'productos'})`
+              : 'Continuar a Confirmación y Pago'}
           </button>
         </div>
       </div>
@@ -418,7 +415,7 @@ export function ConcessionsStepPanel({
       <ShowtimeSummaryCard
         data={data}
         extraLines={[
-          { label: 'Asientos apartados', value: mySeats.map((s) => s.code).join(', ') || '—' },
+          { label: 'Asientos apartados', value: mySeats.map((s) => s.code).join(', ') || 'Ninguno' },
           { label: 'Entradas', value: formatCRC(ticketsSubtotalCrc) },
           { label: 'Alimentos y bebidas', value: formatCRC(concessionsSubtotalCrc) },
           {
@@ -432,9 +429,6 @@ export function ConcessionsStepPanel({
   );
 }
 
-/* =========================================================
-   Step 05 — CONFIRMACIÓN Y PAGO
-   ========================================================= */
 interface ConfirmationStepPanelProps {
   data: ShowtimeSeatsResponse;
   buyerName: string;
@@ -474,9 +468,8 @@ export function ConfirmationStepPanel({
   );
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-6 items-start">
+    <div className="palco-step-enter grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-6 items-start">
       <div className="space-y-6">
-        {/* Buyer details */}
         <section className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--on-dark-border)] pb-3">
             <div>
@@ -488,7 +481,7 @@ export function ConfirmationStepPanel({
             <button
               type="button"
               onClick={() => onEditStep(1)}
-              className="font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--on-dark-secondary)] hover:text-[var(--vermilion)] underline cursor-pointer min-h-[44px] px-2"
+              className="font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--on-dark-secondary)] hover:text-[var(--vermilion-on-dark)] underline cursor-pointer min-h-[44px] px-2"
             >
               Editar
             </button>
@@ -509,7 +502,6 @@ export function ConfirmationStepPanel({
           </dl>
         </section>
 
-        {/* Seats & ticket types */}
         <section className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--on-dark-border)] pb-3">
             <div>
@@ -521,7 +513,7 @@ export function ConfirmationStepPanel({
             <button
               type="button"
               onClick={() => onEditStep(3)}
-              className="font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--on-dark-secondary)] hover:text-[var(--vermilion)] underline cursor-pointer min-h-[44px] px-2"
+              className="font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--on-dark-secondary)] hover:text-[var(--vermilion-on-dark)] underline cursor-pointer min-h-[44px] px-2"
             >
               Cambiar asientos
             </button>
@@ -569,7 +561,6 @@ export function ConfirmationStepPanel({
           </ul>
         </section>
 
-        {/* Optional concessions review */}
         {selectedSnacks.length > 0 && (
           <section className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--on-dark-border)] pb-3">
@@ -582,7 +573,7 @@ export function ConfirmationStepPanel({
               <button
                 type="button"
                 onClick={() => onEditStep(4)}
-                className="font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--on-dark-secondary)] hover:text-[var(--vermilion)] underline cursor-pointer min-h-[44px] px-2"
+                className="font-mono-tabular text-[12px] uppercase tracking-[0.08em] text-[var(--on-dark-secondary)] hover:text-[var(--vermilion-on-dark)] underline cursor-pointer min-h-[44px] px-2"
               >
                 Editar
               </button>
@@ -591,7 +582,7 @@ export function ConfirmationStepPanel({
               {selectedSnacks.map(({ item, qty }) => (
                 <li key={item.id} className="py-2.5 flex items-center justify-between gap-3">
                   <span className="text-[var(--paper)]">
-                    <span className="font-mono-tabular text-[var(--vermilion)] font-semibold mr-2">
+                    <span className="font-mono-tabular text-[var(--vermilion-on-dark)] font-semibold mr-2">
                       {qty}×
                     </span>
                     {item.name}
@@ -609,8 +600,7 @@ export function ConfirmationStepPanel({
         )}
       </div>
 
-      {/* Right column: Payment & final confirmation */}
-      <aside className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-6 space-y-5">
+      <aside className="lg:sticky lg:top-24 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-5 sm:p-6 space-y-5">
         <div className="space-y-1 border-b border-[var(--on-dark-border)] pb-4">
           <SectionLabel index="05">CONFIRMACIÓN Y PAGO</SectionLabel>
           <h2 className="font-display text-[22px] text-[var(--paper)]">Resumen de pago</h2>
@@ -648,7 +638,7 @@ export function ConfirmationStepPanel({
             <span className="text-[13px] font-semibold text-[var(--paper)]">
               Pago simulado de prueba
             </span>
-            <span className="font-mono-tabular text-[11px] uppercase text-[var(--vermilion)]">
+            <span className="font-mono-tabular text-[11px] uppercase text-[var(--vermilion-on-dark)]">
               CRC (₡)
             </span>
           </div>
@@ -700,9 +690,6 @@ export function ConfirmationStepPanel({
   );
 }
 
-/* =========================================================
-   Shared Compact Showtime Summary Sidebar Card
-   ========================================================= */
 function ShowtimeSummaryCard({
   data,
   extraLines = [],
@@ -711,9 +698,9 @@ function ShowtimeSummaryCard({
   extraLines?: Array<{ label: string; value: string; bold?: boolean }>;
 }) {
   return (
-    <aside className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)] p-6 space-y-4">
+    <aside className="lg:sticky lg:top-24 rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)] p-5 sm:p-6 space-y-4">
       <div className="border-b border-[var(--on-dark-border)] pb-3.5">
-        <p className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--vermilion)]">
+        <p className="font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-[var(--vermilion-on-dark)]">
           Función seleccionada
         </p>
         <h3 className="font-display text-[22px] leading-tight text-[var(--paper)] mt-1">

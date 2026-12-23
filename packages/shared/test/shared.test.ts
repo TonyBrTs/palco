@@ -15,7 +15,7 @@ import {
 describe('@palco/shared pricing, schemas & 3D geometry', () => {
   it('exports spec constants and formats CRC without decimals', () => {
     expect(CURRENCY).toBe('CRC');
-    expect(HOLD_TTL_SECONDS).toBe(420);
+    expect(HOLD_TTL_SECONDS).toBe(300);
     expect(MAX_SEATS_PER_ORDER).toBe(8);
     expect(formatCRC(3800)).toBe('₡3,800');
     expect(formatCRC(12750)).toBe('₡12,750');

@@ -27,7 +27,7 @@ const ZOOM_STEPS = [0.75, 0.9, 1.0, 1.15, 1.3];
 
 function getSeatClasses(seat: SeatWithStatus, isCompanion: boolean): string {
   if (seat.status === 'mine') {
-    return 'bg-[#1F8F5C] text-[#FAF8F4] border-[#5CE6A5] font-bold cursor-pointer';
+    return 'bg-[#167449] text-white border-[#5CE6A5] font-bold cursor-pointer';
   }
   if (seat.status === 'held') {
     return 'bg-[#3A3832] text-[#B9B3A8] border-[#77766F] border-dashed cursor-not-allowed opacity-85';
@@ -39,12 +39,12 @@ function getSeatClasses(seat: SeatWithStatus, isCompanion: boolean): string {
     return 'bg-[#9C7A44] text-[#11110F] border-[#D8B67A] hover:bg-[#B48E51] font-semibold cursor-pointer';
   }
   if (seat.seatType === 'accessible') {
-    return 'bg-[#1D7FC2] text-[#F2F8FF] border-[#66B8F2] hover:bg-[#2590DA] cursor-pointer';
+    return 'bg-[#156BA6] text-white border-[#66B8F2] hover:bg-[#1B7BBF] cursor-pointer';
   }
   if (isCompanion) {
-    return 'bg-[#2890DB] text-[#F2F8FF] border-[#78C4FA] hover:bg-[#359EEA] cursor-pointer';
+    return 'bg-[#1E66A8] text-white border-[#78C4FA] hover:bg-[#2576BF] cursor-pointer';
   }
-  return 'bg-[#6E6D68] text-[#FAF8F4] border-[#989690] hover:bg-[#82817B] hover:border-[var(--paper)] cursor-pointer';
+  return 'bg-[#6E6D68] text-white border-[#989690] hover:bg-[#82817B] hover:border-[var(--paper)] cursor-pointer';
 }
 
 export function SeatMap2D({
@@ -141,14 +141,13 @@ export function SeatMap2D({
 
   return (
     <div className="w-full rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)] p-4 sm:p-6 space-y-5">
-      {/* Synchronized top legend */}
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-4 border-b border-[var(--on-dark-border)] text-[12px] text-[var(--on-dark-secondary)]">
         <span className="inline-flex items-center gap-2">
           <span className="h-3.5 w-3.5 rounded-[2px] bg-[#6E6D68] border border-[#989690]" aria-hidden="true" />
           Disponible
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="h-3.5 w-3.5 rounded-[2px] bg-[#1F8F5C] border border-[#5CE6A5]" aria-hidden="true" />
+          <span className="h-3.5 w-3.5 rounded-[2px] bg-[#167449] border border-[#5CE6A5]" aria-hidden="true" />
           Seleccionado
         </span>
         <span className="inline-flex items-center gap-2">
@@ -163,13 +162,13 @@ export function SeatMap2D({
         )}
         {hasAccessible && (
           <span className="inline-flex items-center gap-2">
-            <span className="h-3.5 w-3.5 rounded-[2px] bg-[#1D7FC2] border border-[#66B8F2]" aria-hidden="true" />
+            <span className="h-3.5 w-3.5 rounded-[2px] bg-[#156BA6] border border-[#66B8F2]" aria-hidden="true" />
             Silla de Ruedas
           </span>
         )}
         {hasCompanion && (
           <span className="inline-flex items-center gap-2">
-            <span className="h-3.5 w-3.5 rounded-[2px] bg-[#2890DB] border border-[#78C4FA]" aria-hidden="true" />
+            <span className="h-3.5 w-3.5 rounded-[2px] bg-[#1E66A8] border border-[#78C4FA]" aria-hidden="true" />
             Acompañante
           </span>
         )}
@@ -257,7 +256,7 @@ export function SeatMap2D({
                           title={`${seat.code} · ${typeLabel} · ${formatCRC(seat.priceCrc)} (${STATUS_LABELS[seat.status]})`}
                           aria-label={`Campo ${seat.code}, ${typeLabel}, ${formatCRC(seat.priceCrc)}, ${STATUS_LABELS[seat.status]}`}
                           aria-pressed={seat.status === 'mine'}
-                          className={`${slotSizeClass} rounded-[var(--radius-sm)] border font-mono-tabular flex flex-col items-center justify-center transition-colors ${getSeatClasses(seat, isCompanion)}`}
+                          className={`${slotSizeClass} rounded-[var(--radius-sm)] border font-mono-tabular flex flex-col items-center justify-center transition-all duration-150 active:scale-90 ${getSeatClasses(seat, isCompanion)}`}
                         >
                           {seat.seatType === 'accessible' && seat.status !== 'sold' ? (
                             <svg
@@ -303,12 +302,12 @@ export function SeatMap2D({
 
       {/* Zoom controls (Alejar / Acercar) + keyboard tip */}
       <div className="pt-4 border-t border-[var(--on-dark-border)] flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-[1fr_auto_1fr] sm:flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             disabled={zoomIdx <= 0}
             onClick={() => setZoomIdx((idx) => Math.max(0, idx - 1))}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular text-[12px] uppercase tracking-[0.06em] hover:border-[var(--paper)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular text-[12px] uppercase tracking-[0.06em] hover:border-[var(--paper)] active:scale-95 transition-all disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >
             <span>−</span>
             <span>Alejar</span>
@@ -320,14 +319,14 @@ export function SeatMap2D({
             type="button"
             disabled={zoomIdx >= ZOOM_STEPS.length - 1}
             onClick={() => setZoomIdx((idx) => Math.min(ZOOM_STEPS.length - 1, idx + 1))}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular text-[12px] uppercase tracking-[0.06em] hover:border-[var(--paper)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] font-mono-tabular text-[12px] uppercase tracking-[0.06em] hover:border-[var(--paper)] active:scale-95 transition-all disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >
             <span>+</span>
             <span>Acercar</span>
           </button>
         </div>
 
-        <p className="font-mono-tabular text-[11px] text-[var(--on-dark-muted)] text-center sm:text-right">
+        <p className="hidden sm:block font-mono-tabular text-[11px] text-[var(--on-dark-muted)] text-right">
           Usa las flechas del teclado y Enter para seleccionar campos sin ratón.
         </p>
       </div>

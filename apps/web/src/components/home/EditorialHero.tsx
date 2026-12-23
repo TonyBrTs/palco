@@ -54,7 +54,7 @@ export function EditorialHero({
       className="relative w-full overflow-hidden bg-[var(--carbon)] border-b border-[var(--on-dark-border)]"
     >
       <div className="relative min-h-[580px] sm:min-h-[660px] lg:min-h-[78vh] lg:max-h-[860px] flex flex-col justify-end">
-        {/* Background photography layer (70-75%+ primary visual field) */}
+        {/* Scrim ensures WCAG AA legibility over variable hero photography */}
         <div
           key={movie.slug}
           className="palco-hero-media absolute inset-0 bg-[var(--carbon)]"
@@ -80,7 +80,6 @@ export function EditorialHero({
             </div>
           )}
 
-          {/* Functional contrast scrim (strictly for bottom-left legibility, not decorative) */}
           <div
             className="absolute inset-0"
             style={{
@@ -97,7 +96,6 @@ export function EditorialHero({
           />
         </div>
 
-        {/* Bottom-left editorial foreground */}
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12 pt-36 sm:pt-44 pb-8 sm:pb-12 lg:pb-14">
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
             <div key={movie.slug} className="palco-fade-in max-w-2xl space-y-4 sm:space-y-5">
@@ -107,7 +105,6 @@ export function EditorialHero({
                 {movie.title}
               </h1>
 
-              {/* Editorial metadata line — plain text, zero badge clutter */}
               <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono-tabular text-[13px] sm:text-[14px] text-[var(--muted-paper)]">
                 <span>{movie.genre}</span>
                 <span aria-hidden="true" className="text-[var(--vermilion)]">
@@ -128,12 +125,10 @@ export function EditorialHero({
                 )}
               </p>
 
-              {/* Concise synopsis (2-3 lines max) */}
               <p className="text-[15px] sm:text-[17px] leading-[1.6] text-[#DDD8CE] max-w-xl line-clamp-3">
                 {movie.synopsis}
               </p>
 
-              {/* Primary + secondary actions */}
               <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Button
                   variant="primary"
@@ -155,7 +150,6 @@ export function EditorialHero({
               </div>
             </div>
 
-            {/* Hero switcher & position indicator */}
             <div className="lg:pb-1">
               <HeroNavigation
                 movies={movies}

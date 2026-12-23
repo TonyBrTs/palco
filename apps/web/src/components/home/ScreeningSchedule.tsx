@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { MovieSummary, ShowtimeSummary } from '@palco/shared';
 import type { DayOption } from '../catalog/timelineUtils.js';
-import { SectionLabel } from '../ui/index.js';
+import { Reveal, SectionLabel } from '../ui/index.js';
 import { EmptyState } from './EmptyState.js';
 import { MovieScheduleRow } from './MovieScheduleRow.js';
 import { ScreeningFilters, type FormatFilter } from './ScreeningFilters.js';
@@ -65,8 +65,7 @@ export function ScreeningSchedule({
       className="scroll-mt-20 md:scroll-mt-24 surface-paper bg-[var(--paper)] text-[var(--on-light-primary)] py-16 sm:py-24 border-y border-[var(--on-light-border-strong)]"
     >
       <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
-        {/* Editorial section header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 sm:mb-12">
+        <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 sm:mb-12">
           <div className="space-y-3 max-w-2xl">
             <SectionLabel index="03" tone="light">
               SCREENING SCHEDULE
@@ -91,9 +90,8 @@ export function ScreeningSchedule({
               {allExpanded ? 'Contraer todas' : 'Expandir todas'}
             </button>
           )}
-        </div>
+        </Reveal>
 
-        {/* Date + Format filters & visible summary */}
         <ScreeningFilters
           dayOptions={dayOptions}
           selectedDate={selectedDate}
@@ -105,7 +103,6 @@ export function ScreeningSchedule({
           activeDayLabel={activeDayOption?.label ?? 'Hoy'}
         />
 
-        {/* Expandable movie rows or EmptyState */}
         <div id="screening-schedule-list" role="tabpanel" className="mt-6">
           {movies.length === 0 ? (
             <EmptyState

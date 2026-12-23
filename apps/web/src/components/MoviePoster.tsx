@@ -225,7 +225,7 @@ export function MoviePoster({
 
         {posterKey === 'mecanica-del-silencio' && (
           <g>
-            {/* Mitad papel, mitad azul petróleo — dualidad instrumento y relojería */}
+            {/* Mitad papel, mitad azul petróleo: dualidad instrumento y relojería */}
             <rect width="300" height="420" fill={paper} />
             <rect x="150" y="0" width="150" height="420" fill={ink} />
 

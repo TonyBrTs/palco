@@ -988,7 +988,7 @@ function PhotorealisticSeats({
 
   return (
     <group>
-      {/* Invisible 12-triangle per-seat hitbox — ONLY raycasted mesh in the entire 3D auditorium */}
+      {/* Invisible 12-triangle per-seat hitbox: only raycasted mesh in the 3D auditorium */}
       <instancedMesh
         ref={hitboxRef}
         args={[geos.hitbox, mats.hitbox, seats.length]}

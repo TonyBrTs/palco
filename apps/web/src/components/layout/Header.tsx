@@ -32,8 +32,7 @@ export function Header({
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-[var(--on-dark-border)] bg-[var(--carbon)]">
-      <div className="mx-auto flex h-16 md:h-[76px] max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
-        {/* Brand identity */}
+      <div className="mx-auto flex h-16 md:h-[76px] max-w-[1440px] items-center justify-between gap-3 sm:gap-4 px-4 sm:px-8 lg:px-12">
         <Link
           to="/"
           onClick={onCloseMobileMenu}
@@ -51,7 +50,6 @@ export function Header({
           </span>
         </Link>
 
-        {/* Desktop navigation + primary ticket access */}
         <div className="hidden md:flex items-center gap-8">
           <nav aria-label="Navegación principal" className="flex items-center gap-7">
             <NavLink to="/" end className="min-h-[44px] inline-flex items-center">
@@ -100,18 +98,17 @@ export function Header({
           <button
             type="button"
             onClick={handleScheduleJump}
-            className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-[var(--radius-sm)] bg-[var(--vermilion)] hover:bg-[var(--vermilion-hover)] text-[#FAF8F4] text-[14px] font-bold tracking-[0.04em] uppercase transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-[var(--radius-sm)] bg-[var(--vermilion)] hover:bg-[var(--vermilion-hover)] text-white text-[14px] font-bold tracking-[0.04em] uppercase transition-colors cursor-pointer"
           >
             Comprar entradas
           </button>
         </div>
 
-        {/* Mobile actions */}
         <div className="flex md:hidden items-center gap-2">
           <button
             type="button"
             onClick={handleScheduleJump}
-            className="inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-[var(--radius-sm)] bg-[var(--vermilion)] text-[#FAF8F4] text-[12px] font-bold tracking-[0.05em] uppercase cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-[var(--radius-sm)] bg-[var(--vermilion)] hover:bg-[var(--vermilion-hover)] active:scale-[0.98] text-white text-[12px] font-bold tracking-[0.05em] uppercase transition-all cursor-pointer"
           >
             Horarios
           </button>
@@ -122,39 +119,29 @@ export function Header({
             aria-controls="mobile-nav-panel"
             aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú de navegación'}
             onClick={onToggleMobileMenu}
-            className="inline-flex items-center justify-center h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] hover:border-[var(--vermilion)] transition-colors cursor-pointer"
+            className={`inline-flex items-center justify-center h-11 w-11 rounded-[var(--radius-sm)] border transition-colors cursor-pointer ${
+              mobileMenuOpen
+                ? 'border-[var(--vermilion)] bg-[var(--elevated)] text-[var(--paper)]'
+                : 'border-[var(--on-dark-border-strong)] bg-[var(--elevated)] text-[var(--paper)] hover:border-[var(--vermilion)]'
+            }`}
           >
-            {mobileMenuOpen ? (
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 20 20"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4.5 4.5L15.5 15.5M15.5 4.5L4.5 15.5"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="square"
-                />
-              </svg>
-            ) : (
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 20 20"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M3 5.5H17M3 10H17M3 14.5H17"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="square"
-                />
-              </svg>
-            )}
+            <span className="relative flex h-4 w-5 flex-col items-center justify-center" aria-hidden="true">
+              <span
+                className={`absolute h-[1.75px] w-5 bg-current transition-transform duration-200 ${
+                  mobileMenuOpen ? 'translate-y-0 rotate-45' : '-translate-y-[5.5px]'
+                }`}
+              />
+              <span
+                className={`h-[1.75px] w-5 bg-current transition-opacity duration-150 ${
+                  mobileMenuOpen ? 'opacity-0' : 'opacity-100'
+                }`}
+              />
+              <span
+                className={`absolute h-[1.75px] w-5 bg-current transition-transform duration-200 ${
+                  mobileMenuOpen ? 'translate-y-0 -rotate-45' : 'translate-y-[5.5px]'
+                }`}
+              />
+            </span>
           </button>
         </div>
       </div>

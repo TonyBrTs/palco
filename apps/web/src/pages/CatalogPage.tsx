@@ -300,7 +300,6 @@ export function CatalogPage() {
 
       {!loading && !error && (
         <>
-          {/* 01 / Editorial Hero */}
           <EditorialHero
             movies={allMovies}
             activeIndex={activeHeroIndex}
@@ -312,7 +311,6 @@ export function CatalogPage() {
             onInspectDetails={handleJumpToMovieSchedule}
           />
 
-          {/* 02 / Now Showing */}
           <NowShowing
             movies={allMovies}
             selectedMovieSlug={selectedMovieSlug}
@@ -321,7 +319,6 @@ export function CatalogPage() {
             onViewAllSchedule={() => scrollToElement('programacion')}
           />
 
-          {/* 03 / Screening Schedule (Cinema Paper contrast break) */}
           <ScreeningSchedule
             movies={filteredMovies}
             dayOptions={dayOptions}
@@ -341,10 +338,8 @@ export function CatalogPage() {
             onSelectShowtime={handleSelectShowtime}
           />
 
-          {/* 04 / The PALCO Experience */}
           <PalcoExperience />
 
-          {/* 05 / Editorial Closing (Vermilion signature band) */}
           <EditorialClosing onExploreSchedule={() => scrollToElement('programacion')} />
         </>
       )}

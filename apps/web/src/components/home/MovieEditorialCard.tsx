@@ -39,13 +39,12 @@ export function MovieEditorialCard({
   const editorialNumber = String(index + 1).padStart(2, '0');
 
   return (
-    <article className="group flex flex-col">
-      {/* Poster & title selection trigger */}
+    <article className="group flex flex-col h-full">
       <button
         type="button"
         onClick={() => onSelect(movie)}
         aria-pressed={isSelected}
-        className="text-left flex flex-col gap-3.5 cursor-pointer focus-visible:outline-offset-4"
+        className="text-left flex flex-col flex-1 gap-3.5 cursor-pointer focus-visible:outline-offset-4"
       >
         <div
           className={`relative aspect-[2/3] w-full overflow-hidden rounded-[var(--radius-sm)] bg-[var(--elevated)] border transition-colors duration-200 ${
@@ -54,7 +53,6 @@ export function MovieEditorialCard({
               : 'border-[var(--on-dark-border)] group-hover:border-[var(--on-dark-border-strong)]'
           }`}
         >
-          {/* Active Vermilion top bar */}
           {isSelected && (
             <span
               aria-hidden="true"
@@ -80,20 +78,18 @@ export function MovieEditorialCard({
             />
           )}
 
-          {/* Discreet editorial index overlay */}
           <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-2">
             <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--carbon)]/85 border border-[var(--on-dark-border)] font-mono-tabular text-[11px] font-medium tracking-[0.1em] text-[var(--paper)]">
               {editorialNumber}
             </span>
             {isSelected && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--vermilion)] font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.1em] text-[#FAF8F4]">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--vermilion)] font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.1em] text-white">
                 Destacada
               </span>
             )}
           </div>
         </div>
 
-        {/* Clean editorial text block */}
         <div className="space-y-1.5">
           <h3
             className={`font-display text-[17px] sm:text-[19px] leading-[1.12] tracking-[-0.015em] transition-colors ${
@@ -121,17 +117,13 @@ export function MovieEditorialCard({
         </div>
       </button>
 
-      {/* Direct access to movie schedule */}
-      <div className="mt-2 pt-2 border-t border-[var(--on-dark-border)]">
+      <div className="mt-auto pt-3 border-t border-[var(--on-dark-border)]">
         <button
           type="button"
           onClick={() => onJumpToSchedule(movie)}
-          className="inline-flex items-center justify-between w-full min-h-[44px] text-[13px] font-medium text-[var(--on-dark-secondary)] hover:text-[var(--vermilion)] transition-colors cursor-pointer"
+          className="inline-flex items-center justify-start w-full min-h-[44px] text-[13px] font-medium text-[var(--on-dark-secondary)] hover:text-[var(--vermilion-on-dark)] transition-colors cursor-pointer"
         >
-          <span>Ver horarios</span>
-          <span aria-hidden="true" className="font-mono-tabular">
-            →
-          </span>
+          Ver horarios
         </button>
       </div>
     </article>

@@ -125,13 +125,13 @@ export function TicketPage() {
       {loading && <LoadingState message="Verificando tu entrada digital..." />}
 
       {!loading && needsEmailUnlock && (
-        <div className="mx-auto max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 space-y-4">
+        <div className="mx-auto max-w-md rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 space-y-4">
           <h1 className="font-display text-2xl font-semibold text-[var(--text-primary)]">
             Confirma tu correo para ver la entrada
           </h1>
           <p className="text-sm text-[var(--text-secondary)]">
             Por seguridad, el código{' '}
-            <span className="font-mono-tabular font-semibold text-[var(--accent-gold)]">
+            <span className="font-mono-tabular font-semibold text-[var(--vermilion-on-dark)]">
               {code.toUpperCase()}
             </span>{' '}
             requiere confirmar el correo electrónico con el que realizaste la compra.
@@ -149,7 +149,7 @@ export function TicketPage() {
                 placeholder="tu@correo.com"
                 value={unlockEmail}
                 onChange={(e) => setUnlockEmail(e.target.value)}
-                className="w-full min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--text-primary)]"
+                className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--on-dark-muted)]"
               />
             </div>
 
@@ -202,8 +202,7 @@ export function TicketPage() {
             </div>
           </div>
 
-          {/* Printable Ticket Pass */}
-          <article className="ticket-print-card overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)]">
+          <article className="ticket-print-card overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-1)]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-strong)] bg-[var(--surface-2)] px-6 py-4">
               <span className="font-display text-xl font-semibold tracking-[0.08em] text-[var(--text-primary)]">
                 PALCO
@@ -212,7 +211,7 @@ export function TicketPage() {
                 <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-secondary)]">
                   Código de reserva
                 </p>
-                <p className="font-mono-tabular text-lg font-semibold text-[var(--accent-gold)]">
+                <p className="font-mono-tabular text-lg font-semibold text-[var(--vermilion-on-dark)]">
                   {reservation.code}
                 </p>
               </div>
@@ -222,7 +221,7 @@ export function TicketPage() {
               <div className="space-y-5">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)] mb-1">
-                    <span className="rounded border border-[var(--border-strong)] px-2 py-0.5 font-mono-tabular text-[var(--accent-gold)]">
+                    <span className="rounded-[var(--radius-sm)] border border-[var(--border-strong)] px-2 py-0.5 font-mono-tabular text-[var(--vermilion-on-dark)]">
                       {reservation.showtime.format}
                     </span>
                     <span>{reservation.movie.rating}</span>
@@ -243,7 +242,7 @@ export function TicketPage() {
                     </dt>
                     <dd className="mt-1 capitalize font-medium text-[var(--text-primary)]">
                       {formatCostaRicaDateLong(reservation.showtime.startsAt)}
-                      <span className="block font-mono-tabular text-[var(--accent-gold)]">
+                      <span className="block font-mono-tabular text-[var(--vermilion-on-dark)]">
                         {formatCostaRicaTime(reservation.showtime.startsAt)}
                       </span>
                     </dd>
@@ -285,9 +284,9 @@ export function TicketPage() {
                     {reservation.seats.map((seat) => (
                       <div
                         key={seat.seatId}
-                        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-2)] px-3 py-2 text-xs"
+                        className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-2)] px-3 py-2 text-xs"
                       >
-                        <span className="font-mono-tabular text-sm font-semibold text-[var(--accent-gold)]">
+                        <span className="font-mono-tabular text-sm font-semibold text-[var(--vermilion-on-dark)]">
                           {seat.code}
                         </span>
                         <span className="ml-2 text-[var(--text-secondary)]">
@@ -305,16 +304,15 @@ export function TicketPage() {
                 </div>
               </div>
 
-              {/* Scannable Signed QR */}
-              <div className="flex flex-col items-center justify-center rounded-[2px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] p-4 text-center">
+              <div className="flex flex-col items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] p-4 text-center">
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
                     alt={`Código QR de la entrada ${reservation.code}`}
-                    className="h-48 w-48 rounded-lg bg-[#f4f1ea] p-2"
+                    className="h-48 w-48 rounded-[var(--radius-sm)] bg-[#f4f1ea] p-2"
                   />
                 ) : (
-                  <div className="h-48 w-48 rounded-lg bg-[var(--surface-2)] flex items-center justify-center text-xs text-[var(--text-secondary)]">
+                  <div className="h-48 w-48 rounded-[var(--radius-sm)] bg-[var(--surface-2)] flex items-center justify-center text-xs text-[var(--text-secondary)]">
                     Generando QR...
                   </div>
                 )}

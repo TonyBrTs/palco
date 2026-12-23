@@ -1,11 +1,5 @@
 import { Skeleton } from '../ui/Skeleton.js';
 
-/**
- * Editorial skeleton mirroring the exact rhythm of PALCO — The Cinema Edit:
- * 1. Dark full-bleed Hero placeholder
- * 2. Dark 5-column Now Showing poster grid
- * 3. Light Cinema Paper Screening Schedule filters & rows
- */
 export function CatalogSkeleton() {
   const cards = [0, 1, 2, 3, 4];
   const rows = [0, 1, 2, 3];
@@ -14,7 +8,6 @@ export function CatalogSkeleton() {
     <div role="status" aria-live="polite" className="w-full">
       <span className="sr-only">Cargando cartelera y funciones de PALCO...</span>
 
-      {/* 1. Hero skeleton */}
       <div className="bg-[var(--carbon)] border-b border-[var(--on-dark-border)]">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12 min-h-[580px] lg:min-h-[76vh] flex flex-col justify-end pb-12 pt-36">
           <div className="max-w-2xl space-y-5">
@@ -33,7 +26,6 @@ export function CatalogSkeleton() {
         </div>
       </div>
 
-      {/* 2. Now Showing skeleton */}
       <div className="bg-[var(--carbon)] py-16 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <div className="space-y-3 pb-10 border-b border-[var(--on-dark-border)]">
@@ -52,7 +44,6 @@ export function CatalogSkeleton() {
         </div>
       </div>
 
-      {/* 3. Cinema Paper Screening Schedule skeleton */}
       <div className="surface-paper bg-[var(--paper)] py-16 sm:py-24 border-y border-[var(--on-light-border-strong)]">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12 space-y-8">
           <div className="space-y-3">

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout.js';
 import { api } from '../lib/api.js';
 
 export function TicketLookupPage() {
   const navigate = useNavigate();
-  const [code, setCode] = useState('');
+  const [searchParams] = useSearchParams();
+  const [code, setCode] = useState(() => (searchParams.get('code') ?? '').trim().toUpperCase());
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,9 +45,9 @@ export function TicketLookupPage() {
   return (
     <Layout>
       <div className="mx-auto max-w-lg py-4">
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 sm:p-8 space-y-5">
+        <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 sm:p-8 space-y-5">
           <div>
-            <p className="text-xs uppercase tracking-[0.14em] text-[var(--accent-gold)] font-medium mb-1">
+            <p className="text-xs uppercase tracking-[0.14em] text-[var(--vermilion-on-dark)] font-medium mb-1">
               Recuperar boleto
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">
@@ -69,7 +70,7 @@ export function TicketLookupPage() {
                 placeholder="Ej. PLC-7K3M9Q"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                className="w-full min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 font-mono-tabular text-sm uppercase text-[var(--text-primary)] placeholder:text-[#78756e]"
+                className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 font-mono-tabular text-sm uppercase text-[var(--text-primary)] placeholder:text-[var(--on-dark-muted)]"
               />
             </div>
 
@@ -81,10 +82,10 @@ export function TicketLookupPage() {
                 id="lookup-email"
                 type="email"
                 required
-                placeholder="Ej. maria@correo.com"
+                placeholder="tu@correo.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[#78756e]"
+                className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--on-dark-muted)]"
               />
             </div>
 

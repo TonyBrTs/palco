@@ -5,6 +5,7 @@ export { Card, CardFooter, CardHeader, type CardProps, type CardVariant } from '
 export { Divider, type DividerProps } from './Divider.js';
 export { Input, Select, type InputProps, type SelectOption, type SelectProps } from './Input.js';
 export { Modal, type ModalProps } from './Modal.js';
+export { Reveal, type RevealProps } from './Reveal.js';
 export { SectionLabel, type SectionLabelProps } from './SectionLabel.js';
 export { CatalogSkeleton, Skeleton } from './Skeleton.js';
 export { StepIndicator, type StepItem } from './StepIndicator.js';

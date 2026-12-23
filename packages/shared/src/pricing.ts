@@ -1,7 +1,7 @@
 import type { TicketType } from './types.js';
 
 export const CURRENCY = 'CRC' as const;
-export const HOLD_TTL_SECONDS = 420;
+export const HOLD_TTL_SECONDS = 300;
 export const MAX_SEATS_PER_ORDER = 8;
 
 export const TICKET_TYPE_MULTIPLIERS: Record<TicketType, number> = {

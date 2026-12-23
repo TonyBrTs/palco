@@ -18,7 +18,7 @@ export function ErrorState({
       role="alert"
       className="flex flex-col items-center justify-center gap-3.5 rounded-[var(--radius-md)] border border-[var(--vermilion)]/55 bg-[var(--elevated)] py-14 px-6 text-center text-[var(--paper)]"
     >
-      <p className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[var(--vermilion)]">
+      <p className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[var(--vermilion-on-dark)]">
         Error de conexión
       </p>
       <h2 className="font-display text-[24px] sm:text-[28px] leading-tight text-[var(--paper)]">
