@@ -135,9 +135,12 @@ export function SeatMap2D({
     }
   };
 
-  const slotSizeClass = isWideHall
-    ? 'h-8 w-7 sm:h-8 sm:w-8 text-[10px]'
-    : 'h-9 w-8 sm:h-10 sm:w-9 text-[11px]';
+  const baseW = isWideHall ? 32 : 38;
+  const baseH = isWideHall ? 34 : 40;
+  const seatW = Math.round(baseW * zoom);
+  const seatH = Math.round(baseH * zoom);
+  const seatFontPx = Math.max(9, Math.round((isWideHall ? 11 : 12) * zoom));
+  const aislePx = Math.round((isWideHall ? 14 : 20) * zoom);
 
   return (
     <div className="w-full rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)] p-4 sm:p-6 space-y-5">
@@ -178,18 +181,8 @@ export function SeatMap2D({
         </span>
       </div>
 
-      {/* Scrollable zoomable seating grid */}
       <div className="w-full overflow-x-auto pb-2">
-        <div
-          style={{
-            transform: `scale(${zoom})`,
-            transformOrigin: 'top center',
-            width: zoom < 1 ? `${100 / zoom}%` : 'max-content',
-            minWidth: '100%',
-          }}
-          className="transition-transform duration-150"
-        >
-          {/* Curved architectural screen bar */}
+        <div className="min-w-full w-max px-2">
           <div className="mx-auto mb-7 max-w-2xl text-center px-6">
             <p className="mb-2 font-mono-tabular text-[11px] uppercase tracking-[0.22em] text-[var(--on-dark-muted)]">
               Pantalla
@@ -221,14 +214,15 @@ export function SeatMap2D({
                   {colIndices.map((gridX) => {
                     const seat = byX.get(gridX);
                     const hasAisleAfter = layout.aisleAfterCols.includes(gridX + 1);
-                    const aisleClass = hasAisleAfter ? 'mr-4 sm:mr-6' : '';
+                    const gapStyle = hasAisleAfter ? { marginRight: `${aislePx}px` } : undefined;
 
                     if (!seat) {
                       return (
                         <div
                           key={`gap-${rowIndex}-${gridX}`}
                           aria-hidden="true"
-                          className={`${slotSizeClass} ${aisleClass} shrink-0`}
+                          style={{ width: `${seatW}px`, height: `${seatH}px`, ...gapStyle }}
+                          className="shrink-0"
                         />
                       );
                     }
@@ -242,7 +236,7 @@ export function SeatMap2D({
                       pendingSeatId === seat.id;
 
                     return (
-                      <div key={seat.id} role="gridcell" className={`${aisleClass} shrink-0`}>
+                      <div key={seat.id} role="gridcell" style={gapStyle} className="shrink-0">
                         <button
                           ref={(el) => {
                             const key = `${seat.gridY}:${seat.gridX}`;
@@ -256,7 +250,12 @@ export function SeatMap2D({
                           title={`${seat.code} · ${typeLabel} · ${formatCRC(seat.priceCrc)} (${STATUS_LABELS[seat.status]})`}
                           aria-label={`Campo ${seat.code}, ${typeLabel}, ${formatCRC(seat.priceCrc)}, ${STATUS_LABELS[seat.status]}`}
                           aria-pressed={seat.status === 'mine'}
-                          className={`${slotSizeClass} rounded-[var(--radius-sm)] border font-mono-tabular flex flex-col items-center justify-center transition-all duration-150 active:scale-90 ${getSeatClasses(seat, isCompanion)}`}
+                          style={{
+                            width: `${seatW}px`,
+                            height: `${seatH}px`,
+                            fontSize: `${seatFontPx}px`,
+                          }}
+                          className={`rounded-[var(--radius-sm)] border font-mono-tabular flex flex-col items-center justify-center transition-all duration-150 active:scale-90 ${getSeatClasses(seat, isCompanion)}`}
                         >
                           {seat.seatType === 'accessible' && seat.status !== 'sold' ? (
                             <svg
@@ -278,7 +277,7 @@ export function SeatMap2D({
                             <span>{seat.status === 'sold' ? '×' : seat.colNumber}</span>
                           )}
                           {seat.status === 'held' ? (
-                            <span className="text-[7px] leading-none opacity-95">HOLD</span>
+                            <span className="text-[7px] leading-none opacity-95">RES</span>
                           ) : seat.seatType === 'vip' && seat.status !== 'sold' ? (
                             <span className="text-[7px] leading-none opacity-90">VIP</span>
                           ) : null}

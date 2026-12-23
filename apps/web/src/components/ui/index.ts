@@ -3,6 +3,7 @@ export { Badge, type BadgeProps, type BadgeVariant } from './Badge.js';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button.js';
 export { Card, CardFooter, CardHeader, type CardProps, type CardVariant } from './Card.js';
 export { Divider, type DividerProps } from './Divider.js';
+export { Dropdown, type DropdownOption, type DropdownProps } from './Dropdown.js';
 export { Input, Select, type InputProps, type SelectOption, type SelectProps } from './Input.js';
 export { Modal, type ModalProps } from './Modal.js';
 export { Reveal, type RevealProps } from './Reveal.js';

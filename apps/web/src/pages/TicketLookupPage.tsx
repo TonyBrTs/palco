@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout.js';
 import { api } from '../lib/api.js';
@@ -6,10 +6,18 @@ import { api } from '../lib/api.js';
 export function TicketLookupPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [code, setCode] = useState(() => (searchParams.get('code') ?? '').trim().toUpperCase());
+  const initialCode = (searchParams.get('code') ?? '').trim().toUpperCase();
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const [code, setCode] = useState(initialCode);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialCode) {
+      emailInputRef.current?.focus();
+    }
+  }, [initialCode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +87,7 @@ export function TicketLookupPage() {
                 Correo electrónico
               </label>
               <input
+                ref={emailInputRef}
                 id="lookup-email"
                 type="email"
                 required

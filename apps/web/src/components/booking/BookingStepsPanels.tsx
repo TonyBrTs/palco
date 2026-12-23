@@ -8,7 +8,7 @@ import {
   type TicketType,
 } from '@palco/shared';
 import { formatCostaRicaDateLong, formatCostaRicaTime } from '../../lib/session.js';
-import { SectionLabel } from '../ui/index.js';
+import { Dropdown, SectionLabel } from '../ui/index.js';
 import { CONCESSION_ITEMS, type BookingStep } from './bookingTypes.js';
 
 interface UserStepPanelProps {
@@ -136,18 +136,22 @@ export function TicketsStepPanel({
   onNext,
 }: TicketsStepPanelProps) {
   const totalSelected = generalCount + reducedCount;
+  const availableSeatsCount = data.seats.filter(
+    (s) => s.status === 'available' || s.status === 'mine'
+  ).length;
+  const maxOrderSeats = Math.min(MAX_SEATS_PER_ORDER, availableSeatsCount);
   const generalUnit = calculateSeatPriceCrc(data.showtime.basePriceCrc, 1, 'general');
   const reducedUnit = calculateSeatPriceCrc(data.showtime.basePriceCrc, 1, 'reduced');
   const estimatedSubtotal = generalCount * generalUnit + reducedCount * reducedUnit;
   const hasVip = data.seats.some((s) => s.seatType === 'vip');
 
   const updateGeneral = (delta: number) => {
-    const next = Math.max(0, Math.min(MAX_SEATS_PER_ORDER - reducedCount, generalCount + delta));
+    const next = Math.max(0, Math.min(maxOrderSeats - reducedCount, generalCount + delta));
     onChangeCounts(next, reducedCount);
   };
 
   const updateReduced = (delta: number) => {
-    const next = Math.max(0, Math.min(MAX_SEATS_PER_ORDER - generalCount, reducedCount + delta));
+    const next = Math.max(0, Math.min(maxOrderSeats - generalCount, reducedCount + delta));
     onChangeCounts(generalCount, next);
   };
 
@@ -160,7 +164,11 @@ export function TicketsStepPanel({
             Elige tus entradas
           </h2>
           <p className="text-[14px] text-[var(--on-dark-secondary)]">
-            Selecciona cuántas entradas necesitas (máximo {MAX_SEATS_PER_ORDER} por compra). Luego escogerás sus butacas exactas en la sala 3D o 2D.
+            {availableSeatsCount === 0
+              ? 'Esta función ya no tiene butacas disponibles.'
+              : `Selecciona cuántas entradas necesitas (máximo ${maxOrderSeats} ${
+                  availableSeatsCount < MAX_SEATS_PER_ORDER ? 'disponibles en esta función' : 'por compra'
+                }). Luego escogerás tus asientos en la sala 3D o 2D.`}
           </p>
         </div>
 
@@ -194,7 +202,7 @@ export function TicketsStepPanel({
               <button
                 type="button"
                 aria-label="Agregar entrada General"
-                disabled={totalSelected >= MAX_SEATS_PER_ORDER}
+                disabled={totalSelected >= maxOrderSeats}
                 onClick={() => updateGeneral(1)}
                 className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--vermilion)] active:scale-95 transition-all disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
               >
@@ -232,7 +240,7 @@ export function TicketsStepPanel({
               <button
                 type="button"
                 aria-label="Agregar entrada Niño o Adulto Mayor"
-                disabled={totalSelected >= MAX_SEATS_PER_ORDER}
+                disabled={totalSelected >= maxOrderSeats}
                 onClick={() => updateReduced(1)}
                 className="h-11 w-11 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] text-[var(--paper)] text-lg font-mono-tabular hover:border-[var(--vermilion)] active:scale-95 transition-all disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
               >
@@ -540,18 +548,20 @@ export function ConfirmationStepPanel({
                 </div>
 
                 <div className="flex items-center justify-between sm:justify-end gap-3">
-                  <label className="sr-only" htmlFor={`confirm-ticket-${seat.id}`}>
-                    Tarifa para {seat.code}
-                  </label>
-                  <select
+                  <Dropdown
                     id={`confirm-ticket-${seat.id}`}
+                    ariaLabel={`Tarifa para ${seat.code}`}
+                    size="sm"
+                    tone="dark"
+                    align="right"
+                    className="min-w-[190px] sm:min-w-[210px]"
                     value={ticketType}
-                    onChange={(e) => onChangeTicketType(seat.id, e.target.value as TicketType)}
-                    className="min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] px-3 text-[13px] text-[var(--paper)]"
-                  >
-                    <option value="general">{TICKET_TYPE_LABELS.general}</option>
-                    <option value="reduced">{TICKET_TYPE_LABELS.reduced} (-20%)</option>
-                  </select>
+                    onChange={(val) => onChangeTicketType(seat.id, val as TicketType)}
+                    options={[
+                      { value: 'general', label: TICKET_TYPE_LABELS.general },
+                      { value: 'reduced', label: TICKET_TYPE_LABELS.reduced, meta: '-20%' },
+                    ]}
+                  />
                   <span className="font-mono-tabular text-[15px] font-semibold text-[var(--paper)] min-w-[84px] text-right">
                     {formatCRC(unitPriceCrc)}
                   </span>

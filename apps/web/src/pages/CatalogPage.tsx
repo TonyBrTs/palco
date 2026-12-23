@@ -13,6 +13,7 @@ import type { FormatFilter } from '../components/home/ScreeningFilters.js';
 import { ScreeningSchedule } from '../components/home/ScreeningSchedule.js';
 import { api } from '../lib/api.js';
 import { usePreferences } from '../lib/preferences.js';
+import { frameElementInView } from '../lib/scrollFrame.js';
 import { toCostaRicaDateKey } from '../lib/session.js';
 
 export function CatalogPage() {
@@ -215,16 +216,16 @@ export function CatalogPage() {
         return next;
       });
 
-      window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
         const rowEl = document.getElementById(`programacion-${movie.slug}`);
         if (rowEl) {
-          rowEl.scrollIntoView({ behavior: getScrollBehavior(), block: 'start' });
+          frameElementInView(rowEl, { mode: 'top' });
         } else {
           scrollToElement('programacion');
         }
-      });
+      }, 60);
     },
-    [selectedDate, formatFilter, getScrollBehavior, scrollToElement]
+    [selectedDate, formatFilter, scrollToElement]
   );
 
   const handleHeroPrimaryAction = useCallback(

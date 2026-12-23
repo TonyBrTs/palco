@@ -23,12 +23,12 @@ import {
   type BookingDraft,
   type BookingStep,
 } from '../components/booking/bookingTypes.js';
-import { HoldTimerBanner } from '../components/theater/HoldTimerBanner.js';
 import { SeatMap2D } from '../components/theater/SeatMap2D.js';
 import { TheaterCanvasWrapper } from '../components/theater/TheaterCanvasWrapper.js';
 import type { CinemaViewAngle } from '../components/theater/TheaterScene3D.js';
 import { SectionLabel } from '../components/ui/index.js';
 import { ApiError, api } from '../lib/api.js';
+import { prefersReducedMotionNow } from '../lib/scrollFrame.js';
 import {
   formatCostaRicaDateLong,
   formatCostaRicaTime,
@@ -271,7 +271,7 @@ export function ShowtimeSeatPage() {
     setStepError(null);
     setSubmitError(null);
     setDraft((prev) => ({ ...prev, step: nextStep }));
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.scrollTo({ top: 0, behavior: prefersReducedMotionNow() ? 'auto' : 'smooth' });
   }, []);
 
   const handleContinueFromUser = () => {
@@ -482,6 +482,10 @@ export function ShowtimeSeatPage() {
   const handleSeatSelect3D = useCallback((seat: SeatWithStatus) => {
     if (seat.status === 'available' || seat.status === 'mine') {
       void toggleSeatHoldRef.current(seat);
+    } else if (seat.status === 'sold') {
+      setNotice({ kind: 'info', text: `La butaca ${seat.code} ya está ocupada.` });
+    } else if (seat.status === 'held') {
+      setNotice({ kind: 'info', text: `La butaca ${seat.code} está apartada por otra persona.` });
     }
   }, []);
 
@@ -617,7 +621,9 @@ export function ShowtimeSeatPage() {
 
             <div className="pointer-events-auto flex flex-col sm:flex-row items-end sm:items-center justify-end gap-1.5 sm:gap-2 shrink-0">
               <span
-                className={`hidden lg:inline-flex items-center gap-2 min-h-[44px] rounded-[var(--radius-sm)] border px-3 font-mono-tabular text-[11px] uppercase tracking-[0.1em] bg-[var(--carbon)]/95 ${
+                className={`${
+                  socketState === 'connected' ? 'hidden lg:inline-flex' : 'inline-flex'
+                } items-center gap-2 min-h-[44px] rounded-[var(--radius-sm)] border px-3 font-mono-tabular text-[11px] uppercase tracking-[0.1em] bg-[var(--carbon)]/95 ${
                   socketState === 'connected'
                     ? 'border-[var(--on-dark-border)] text-[var(--on-dark-secondary)]'
                     : 'border-[var(--vermilion)]/70 text-[#FF8A75]'
@@ -779,8 +785,8 @@ export function ShowtimeSeatPage() {
                           onClick={() => setFocusedSeatId(mySeats[mySeats.length - 1].id)}
                           className="min-h-[44px] px-3 sm:px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] hover:border-[var(--paper)] active:scale-[0.98] text-[var(--paper)] font-mono-tabular text-[11px] sm:text-[12px] uppercase tracking-[0.05em] transition-all cursor-pointer whitespace-nowrap"
                         >
-                          <span className="sm:hidden">Vista POV</span>
-                          <span className="hidden sm:inline">Ver desde tu campo</span>
+                          <span className="sm:hidden">Ver vista</span>
+                          <span className="hidden sm:inline">Ver desde tu asiento</span>
                         </button>
                         <button
                           type="button"
@@ -934,32 +940,26 @@ export function ShowtimeSeatPage() {
                     </button>
                   </div>
 
-                  <HoldTimerBanner
-                    expiresAt={data.holdExpiresAt}
-                    clockOffsetMs={clockOffsetMs}
-                    onExpired={handleTimerExpired}
-                  />
-
                   {mySeats.length === 0 ? (
                     <div className="rounded-[var(--radius-sm)] border border-dashed border-[var(--on-dark-border-strong)] bg-[var(--elevated)]/55 p-5 text-center text-[14px] text-[var(--on-dark-secondary)] leading-relaxed">
                       Toca cualquier butaca disponible en la sala 3D para seleccionarla al instante.
                     </div>
                   ) : (
                     <ul className="divide-y divide-[var(--on-dark-border)] rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--elevated)]">
-                      {mySeats.map((seat) => (
+                      {lineItems.map(({ seat, unitPriceCrc }) => (
                         <li key={seat.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
-                          <div className="flex items-center gap-2">
-                            <span className="inline-block h-2 w-2 rounded-[1px] bg-[#3BE092]" aria-hidden="true" />
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="inline-block h-2 w-2 rounded-[1px] bg-[#3BE092] shrink-0" aria-hidden="true" />
                             <span className="font-mono-tabular font-semibold text-[var(--paper)]">
                               {seat.code}
                             </span>
-                            <span className="text-[12px] text-[var(--on-dark-muted)]">
+                            <span className="text-[12px] text-[var(--on-dark-muted)] truncate">
                               {describeSeatType(seat)}
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <span className="font-mono-tabular text-[13px] text-[var(--paper)]">
-                              {formatCRC(seat.priceCrc)}
+                              {formatCRC(unitPriceCrc)}
                             </span>
                             <button
                               type="button"
@@ -967,9 +967,9 @@ export function ShowtimeSeatPage() {
                                 setDrawerOpen(false);
                                 setFocusedSeatId(seat.id);
                               }}
-                              className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] px-2 font-mono-tabular text-[11px] uppercase text-[var(--on-dark-secondary)] hover:border-[var(--paper)] hover:text-[var(--paper)] cursor-pointer"
+                              className="min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] px-2.5 font-mono-tabular text-[11px] uppercase text-[var(--on-dark-secondary)] hover:border-[var(--paper)] hover:text-[var(--paper)] cursor-pointer"
                             >
-                              POV
+                              Ver vista
                             </button>
                             <button
                               type="button"
@@ -1170,19 +1170,13 @@ export function ShowtimeSeatPage() {
                 </span>
               </div>
 
-              <HoldTimerBanner
-                expiresAt={data.holdExpiresAt}
-                clockOffsetMs={clockOffsetMs}
-                onExpired={handleTimerExpired}
-              />
-
               {mySeats.length === 0 ? (
                 <p className="text-[14px] text-[var(--on-dark-secondary)] leading-relaxed">
-                  Selecciona tus campos en el mapa o entra a la sala 3D para verificar el ángulo real frente a la pantalla.
+                  Selecciona tus asientos en el mapa o entra a la sala 3D para verificar el ángulo real frente a la pantalla.
                 </p>
               ) : (
                 <ul className="divide-y divide-[var(--on-dark-border)] rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)]">
-                  {mySeats.map((seat) => (
+                  {lineItems.map(({ seat, unitPriceCrc }) => (
                     <li key={seat.id} className="flex items-center justify-between px-3.5 py-2.5 text-sm">
                       <div className="flex items-center gap-2">
                         <span className="h-2 w-2 rounded-[1px] bg-[#3BE092]" aria-hidden="true" />
@@ -1192,7 +1186,7 @@ export function ShowtimeSeatPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="font-mono-tabular text-[var(--paper)]">
-                          {formatCRC(seat.priceCrc)}
+                          {formatCRC(unitPriceCrc)}
                         </span>
                         <button
                           type="button"

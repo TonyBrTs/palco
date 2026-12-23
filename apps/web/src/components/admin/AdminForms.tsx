@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { adminApi, type AdminOverviewResponse } from '../../lib/api.js';
+import { frameElementInView } from '../../lib/scrollFrame.js';
+import { Dropdown } from '../ui/index.js';
 
 interface CreateShowtimeFormProps {
   adminKey: string;
@@ -24,6 +26,7 @@ export function CreateShowtimeForm({
     return `${yyyy}-${mm}-${dd}T19:30`;
   };
 
+  const formRef = useRef<HTMLFormElement>(null);
   const [movieId, setMovieId] = useState<number>(movies[0]?.id ?? 0);
   const [hallId, setHallId] = useState<number>(halls[0]?.id ?? 0);
   const [dateTimeLocal, setDateTimeLocal] = useState<string>(defaultTomorrow);
@@ -33,6 +36,7 @@ export function CreateShowtimeForm({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    frameElementInView(formRef.current, { mode: 'ensure' });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
     };
@@ -76,6 +80,7 @@ export function CreateShowtimeForm({
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => void handleSubmit(e)}
       className="palco-step-enter rounded-[var(--radius-sm)] border border-[var(--vermilion)]/70 bg-[var(--carbon)] p-5 sm:p-6 space-y-5"
     >
@@ -100,39 +105,39 @@ export function CreateShowtimeForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div>
-          <label htmlFor="admin-st-movie" className="block text-[13px] font-medium text-[var(--paper)] mb-1.5">
+          <span id="admin-st-movie-label" className="block text-[13px] font-medium text-[var(--paper)] mb-1.5">
             Película
-          </label>
-          <select
+          </span>
+          <Dropdown
             id="admin-st-movie"
-            value={movieId}
-            onChange={(e) => setMovieId(Number(e.target.value))}
-            className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] px-3 text-[14px] text-[var(--paper)]"
-          >
-            {movies.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.title}
-              </option>
-            ))}
-          </select>
+            ariaLabelledBy="admin-st-movie-label"
+            tone="elevated"
+            value={String(movieId)}
+            onChange={(val) => setMovieId(Number(val))}
+            options={movies.map((m) => ({
+              value: String(m.id),
+              label: m.title,
+              meta: `${m.durationMinutes} min`,
+            }))}
+          />
         </div>
 
         <div>
-          <label htmlFor="admin-st-hall" className="block text-[13px] font-medium text-[var(--paper)] mb-1.5">
+          <span id="admin-st-hall-label" className="block text-[13px] font-medium text-[var(--paper)] mb-1.5">
             Sala
-          </label>
-          <select
+          </span>
+          <Dropdown
             id="admin-st-hall"
-            value={hallId}
-            onChange={(e) => setHallId(Number(e.target.value))}
-            className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] px-3 text-[14px] text-[var(--paper)]"
-          >
-            {halls.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name} ({h.totalSeats} butacas)
-              </option>
-            ))}
-          </select>
+            ariaLabelledBy="admin-st-hall-label"
+            tone="elevated"
+            value={String(hallId)}
+            onChange={(val) => setHallId(Number(val))}
+            options={halls.map((h) => ({
+              value: String(h.id),
+              label: h.name,
+              meta: `${h.totalSeats} butacas`,
+            }))}
+          />
         </div>
 
         <div>
@@ -145,24 +150,26 @@ export function CreateShowtimeForm({
             required
             value={dateTimeLocal}
             onChange={(e) => setDateTimeLocal(e.target.value)}
-            className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] px-3 font-mono-tabular text-[14px] text-[var(--paper)]"
+            className="w-full min-h-[46px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] px-3 font-mono-tabular text-[14px] text-[var(--paper)]"
           />
         </div>
 
         <div>
-          <label htmlFor="admin-st-format" className="block text-[13px] font-medium text-[var(--paper)] mb-1.5">
+          <span id="admin-st-format-label" className="block text-[13px] font-medium text-[var(--paper)] mb-1.5">
             Formato
-          </label>
-          <select
+          </span>
+          <Dropdown
             id="admin-st-format"
+            ariaLabelledBy="admin-st-format-label"
+            tone="elevated"
             value={format}
-            onChange={(e) => setFormat(e.target.value as '2D' | '3D' | 'IMAX')}
-            className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] px-3 font-mono-tabular text-[14px] text-[var(--paper)]"
-          >
-            <option value="2D">2D</option>
-            <option value="3D">3D</option>
-            <option value="IMAX">IMAX</option>
-          </select>
+            onChange={(val) => setFormat(val as '2D' | '3D' | 'IMAX')}
+            options={[
+              { value: '2D', label: '2D', meta: 'Estándar' },
+              { value: '3D', label: '3D', meta: 'Estereoscópico' },
+              { value: 'IMAX', label: 'IMAX', meta: 'Gran Formato' },
+            ]}
+          />
         </div>
 
         <div>
@@ -219,6 +226,7 @@ interface CreateMovieFormProps {
 }
 
 export function CreateMovieForm({ adminKey, onCreated, onCancel }: CreateMovieFormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [title, setTitle] = useState('');
   const [genre, setGenre] = useState('Drama');
   const [rating, setRating] = useState('TP');
@@ -231,6 +239,7 @@ export function CreateMovieForm({ adminKey, onCreated, onCancel }: CreateMovieFo
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    frameElementInView(formRef.current, { mode: 'ensure' });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
     };
@@ -263,6 +272,7 @@ export function CreateMovieForm({ adminKey, onCreated, onCancel }: CreateMovieFo
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => void handleSubmit(e)}
       className="palco-step-enter rounded-[var(--radius-sm)] border border-[var(--vermilion)]/70 bg-[var(--carbon)] p-5 sm:p-6 space-y-5"
     >
@@ -316,20 +326,22 @@ export function CreateMovieForm({ adminKey, onCreated, onCancel }: CreateMovieFo
         </div>
 
         <div>
-          <label htmlFor="admin-mv-rating" className="block text-[13px] font-medium text-[var(--paper)] mb-1.5">
+          <span id="admin-mv-rating-label" className="block text-[13px] font-medium text-[var(--paper)] mb-1.5">
             Clasificación
-          </label>
-          <select
+          </span>
+          <Dropdown
             id="admin-mv-rating"
+            ariaLabelledBy="admin-mv-rating-label"
+            tone="elevated"
             value={rating}
-            onChange={(e) => setRating(e.target.value)}
-            className="w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] px-3 font-mono-tabular text-[14px] text-[var(--paper)]"
-          >
-            <option value="TP">TP</option>
-            <option value="M12">M12</option>
-            <option value="M15">M15</option>
-            <option value="M18">M18</option>
-          </select>
+            onChange={setRating}
+            options={[
+              { value: 'TP', label: 'TP', meta: 'Todo público' },
+              { value: 'M12', label: 'M12', meta: 'Mayores de 12' },
+              { value: 'M15', label: 'M15', meta: 'Mayores de 15' },
+              { value: 'M18', label: 'M18', meta: 'Mayores de 18' },
+            ]}
+          />
         </div>
 
         <div>

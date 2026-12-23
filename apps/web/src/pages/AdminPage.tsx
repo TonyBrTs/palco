@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatCRC } from '@palco/shared';
 import { Layout } from '../components/Layout.js';
@@ -11,6 +11,7 @@ import {
   type AdminReservationItem,
   type AdminShowtimeItem,
 } from '../lib/api.js';
+import { frameElementInView } from '../lib/scrollFrame.js';
 import { formatCostaRicaDateLong, formatCostaRicaTime } from '../lib/session.js';
 
 type AdminTab = 'overview' | 'showtimes' | 'movies' | 'reservations';
@@ -47,8 +48,10 @@ export function AdminPage() {
 
   // Confirm cancellation modal state
   const [cancelTarget, setCancelTarget] = useState<AdminReservationItem | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   // Embedded QR validator state
+  const qrVerifierRef = useRef<HTMLElement>(null);
   const [qrCodeInput, setQrCodeInput] = useState('');
   const [qrSigInput, setQrSigInput] = useState('');
   const [qrResult, setQrResult] = useState<{
@@ -201,6 +204,7 @@ export function AdminPage() {
   const handleConfirmCancelReservation = async () => {
     if (!cancelTarget) return;
     setBusyActionId(`res-${cancelTarget.code}`);
+    setCancelError(null);
     setFeedback(null);
     try {
       const result = await adminApi.cancelReservation(adminKey, cancelTarget.code);
@@ -211,10 +215,7 @@ export function AdminPage() {
       });
       await loadAllAdminData(adminKey);
     } catch (err) {
-      setFeedback({
-        kind: 'error',
-        text: err instanceof Error ? err.message : 'No pudimos cancelar la reserva.',
-      });
+      setCancelError(err instanceof Error ? err.message : 'No pudimos cancelar la reserva.');
     } finally {
       setBusyActionId(null);
     }
@@ -887,7 +888,10 @@ export function AdminPage() {
         {activeTab === 'reservations' && (
           <div className="palco-step-enter space-y-6">
             {/* Cryptographic QR Ticket Verifier */}
-            <section className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-5 sm:p-6 space-y-4">
+            <section
+              ref={qrVerifierRef}
+              className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-5 sm:p-6 space-y-4"
+            >
               <div className="border-b border-[var(--on-dark-border)] pb-3">
                 <SectionLabel>CONTROL DE ACCESO</SectionLabel>
                 <h2 className="font-display text-[20px] text-[var(--paper)] mt-1">
@@ -1041,6 +1045,7 @@ export function AdminPage() {
                           setQrCodeInput(r.code);
                           setQrSigInput(r.qrSignature);
                           setQrResult(null);
+                          frameElementInView(qrVerifierRef.current, { mode: 'top' });
                         }}
                         className="min-h-[44px] px-3 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] font-mono-tabular text-[11px] uppercase tracking-[0.06em] text-[var(--on-dark-secondary)] hover:text-[var(--paper)] hover:border-[var(--paper)] cursor-pointer"
                       >
@@ -1058,7 +1063,10 @@ export function AdminPage() {
                         <button
                           type="button"
                           disabled={busyActionId === `res-${r.code}`}
-                          onClick={() => setCancelTarget(r)}
+                          onClick={() => {
+                            setCancelError(null);
+                            setCancelTarget(r);
+                          }}
                           className="min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[#B53B46] bg-[#7A1F27]/35 font-mono-tabular text-[11px] uppercase tracking-[0.06em] text-[#F5C6CA] hover:bg-[#7A1F27] hover:text-white transition-colors cursor-pointer"
                         >
                           Cancelar
@@ -1094,6 +1102,15 @@ export function AdminPage() {
                 Se anulará el boleto de <strong className="text-[var(--paper)]">{cancelTarget.buyerName}</strong> y sus butacas ({cancelTarget.seats.join(', ')}) quedarán disponibles inmediatamente en la sala 3D y 2D.
               </p>
             </div>
+
+            {cancelError && (
+              <div
+                role="alert"
+                className="rounded-[var(--radius-sm)] border border-[var(--vermilion)] bg-[var(--vermilion)]/15 px-3.5 py-2.5 text-[13px] text-[var(--paper)]"
+              >
+                {cancelError}
+              </div>
+            )}
 
             <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
               <button

@@ -26,6 +26,7 @@ export function TicketPage() {
   const [unlockEmail, setUnlockEmail] = useState('');
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [unlocking, setUnlocking] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const fetchTicket = useCallback(async () => {
     if (!code) {
@@ -120,6 +121,17 @@ export function TicketPage() {
     link.click();
   };
 
+  const handleCopyCode = async () => {
+    if (!reservation) return;
+    try {
+      await navigator.clipboard.writeText(reservation.code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Clipboard API unavailable in insecure context
+    }
+  };
+
   return (
     <Layout>
       {loading && <LoadingState message="Verificando tu entrada digital..." />}
@@ -207,13 +219,22 @@ export function TicketPage() {
               <span className="font-display text-xl font-semibold tracking-[0.08em] text-[var(--text-primary)]">
                 PALCO
               </span>
-              <div className="text-right">
-                <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-secondary)]">
-                  Código de reserva
-                </p>
-                <p className="font-mono-tabular text-lg font-semibold text-[var(--vermilion-on-dark)]">
-                  {reservation.code}
-                </p>
+              <div className="flex items-center gap-3">
+                <div className="text-right">
+                  <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+                    Código de reserva
+                  </p>
+                  <p className="font-mono-tabular text-lg font-semibold text-[var(--vermilion-on-dark)]">
+                    {reservation.code}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyCode()}
+                  className="no-print min-h-[44px] px-3 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-1)] font-mono-tabular text-[11px] uppercase tracking-[0.06em] text-[var(--text-primary)] hover:border-[var(--vermilion)] transition-colors cursor-pointer"
+                >
+                  {copiedCode ? 'Copiado' : 'Copiar'}
+                </button>
               </div>
             </div>
 

@@ -11,6 +11,7 @@ import {
 import { Layout } from '../components/Layout.js';
 import { EmptyState, ErrorState, LoadingState } from '../components/StatusViews.js';
 import { HoldTimerBanner } from '../components/theater/HoldTimerBanner.js';
+import { Dropdown } from '../components/ui/index.js';
 import { ApiError, api } from '../lib/api.js';
 import { formatCostaRicaDateLong, formatCostaRicaTime } from '../lib/session.js';
 
@@ -219,23 +220,25 @@ export function CheckoutPage() {
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3">
-                      <label className="sr-only" htmlFor={`ticket-type-${seat.id}`}>
-                        Tipo de tarifa para campo {seat.code}
-                      </label>
-                      <select
+                      <Dropdown
                         id={`ticket-type-${seat.id}`}
+                        ariaLabel={`Tipo de tarifa para campo ${seat.code}`}
+                        size="sm"
+                        tone="elevated"
+                        align="right"
+                        className="min-w-[190px] sm:min-w-[210px]"
                         value={ticketType}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setTicketTypes((prev) => ({
                             ...prev,
-                            [seat.id]: e.target.value as TicketType,
+                            [seat.id]: val as TicketType,
                           }))
                         }
-                        className="min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 text-sm text-[var(--text-primary)]"
-                      >
-                        <option value="general">{TICKET_TYPE_LABELS.general}</option>
-                        <option value="reduced">{TICKET_TYPE_LABELS.reduced} (-20%)</option>
-                      </select>
+                        options={[
+                          { value: 'general', label: TICKET_TYPE_LABELS.general },
+                          { value: 'reduced', label: TICKET_TYPE_LABELS.reduced, meta: '-20%' },
+                        ]}
+                      />
 
                       <span className="font-mono-tabular text-base font-semibold text-[var(--text-primary)] min-w-[84px] text-right">
                         {formatCRC(unitPriceCrc)}

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MovieSummary, ShowtimeSummary } from '@palco/shared';
 import { getMovieMedia } from '../../lib/movieMedia.js';
+import { frameElementInView } from '../../lib/scrollFrame.js';
 import { MoviePoster } from '../MoviePoster.js';
 import { formatCompactCrTime } from '../catalog/timelineUtils.js';
 import { ShowtimeItem } from './ShowtimeItem.js';
@@ -20,11 +21,20 @@ export function MovieScheduleRow({
   onToggle,
   onSelectShowtime,
 }: MovieScheduleRowProps) {
+  const articleRef = useRef<HTMLElement>(null);
   const [thumbFailed, setThumbFailed] = useState(false);
 
   useEffect(() => {
     setThumbFailed(false);
   }, [movie.posterKey]);
+
+  const handleToggleRow = () => {
+    const willExpand = !expanded;
+    onToggle(movie.slug);
+    if (willExpand) {
+      frameElementInView(articleRef.current, { mode: 'ensure', delayMs: 210 });
+    }
+  };
 
   const sortedShowtimes = useMemo(
     () => [...movie.showtimes].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
@@ -51,6 +61,7 @@ export function MovieScheduleRow({
 
   return (
     <article
+      ref={articleRef}
       id={`programacion-${movie.slug}`}
       className={`scroll-mt-24 border-b border-[var(--on-light-border)] transition-colors ${
         isHighlighted ? 'bg-[#E3DED3]/65' : ''
@@ -60,7 +71,7 @@ export function MovieScheduleRow({
         type="button"
         aria-expanded={expanded}
         aria-controls={panelId}
-        onClick={() => onToggle(movie.slug)}
+        onClick={handleToggleRow}
         className="w-full py-5 sm:py-6 px-2 sm:px-3 flex items-center justify-between gap-4 text-left hover:bg-[#E0DBD0]/65 transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-4 sm:gap-5 min-w-0">

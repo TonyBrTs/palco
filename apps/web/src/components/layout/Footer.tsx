@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { HOLD_TTL_SECONDS } from '@palco/shared';
 import { usePreferences } from '../../lib/preferences.js';
 
 const HALL_DIRECTORY = [
@@ -26,8 +25,6 @@ export function Footer() {
   const location = useLocation();
   const navigate = useNavigate();
   const [quickCode, setQuickCode] = useState('');
-
-  const holdMinutes = Math.round(HOLD_TTL_SECONDS / 60);
 
   const scrollToSection = (sectionId: string) => {
     const prefersReduced =
@@ -196,27 +193,30 @@ export function Footer() {
             </p>
           </div>
 
-          {/* Block 3: Box office operations & accessibility controls (4 cols) */}
           <div className="md:col-span-4 space-y-4">
             <h2 className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[var(--vermilion-on-dark)]">
-              Información de taquilla
+              Tarifas y acceso
             </h2>
             <dl className="space-y-2.5 text-[14px]">
               <div className="flex items-center justify-between gap-3 border-b border-[var(--on-dark-border)] pb-2.5">
-                <dt className="text-[var(--on-dark-secondary)]">Moneda</dt>
-                <dd className="font-mono-tabular text-[var(--paper)]">CRC (₡)</dd>
+                <dt className="text-[var(--on-dark-secondary)]">Niños y adultos mayores</dt>
+                <dd className="font-mono-tabular text-[var(--paper)]">20% descuento</dd>
               </div>
               <div className="flex items-center justify-between gap-3 border-b border-[var(--on-dark-border)] pb-2.5">
-                <dt className="text-[var(--on-dark-secondary)]">Zona horaria</dt>
-                <dd className="font-mono-tabular text-[var(--paper)]">UTC-6 · Costa Rica</dd>
+                <dt className="text-[var(--on-dark-secondary)]">Formatos</dt>
+                <dd className="font-mono-tabular text-[var(--paper)]">2D · 3D · IMAX</dd>
               </div>
               <div className="flex items-center justify-between gap-3 border-b border-[var(--on-dark-border)] pb-2.5">
-                <dt className="text-[var(--on-dark-secondary)]">Apartado temporal</dt>
-                <dd className="font-mono-tabular text-[var(--paper)]">{holdMinutes} minutos</dd>
+                <dt className="text-[var(--on-dark-secondary)]">Ingreso a sala</dt>
+                <dd className="font-mono-tabular text-[var(--paper)]">Boleto digital QR</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-b border-[var(--on-dark-border)] pb-2.5">
+                <dt className="text-[var(--on-dark-secondary)]">Moneda y hora</dt>
+                <dd className="font-mono-tabular text-[var(--paper)]">CRC (₡) · UTC-6</dd>
               </div>
             </dl>
 
-            <div className="pt-2 flex flex-col sm:flex-row md:flex-col gap-2.5">
+            <div className="pt-1 flex flex-col sm:flex-row md:flex-col gap-2.5">
               <button
                 type="button"
                 aria-pressed={reducedMotion}
