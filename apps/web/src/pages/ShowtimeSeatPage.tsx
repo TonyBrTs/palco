@@ -68,7 +68,10 @@ export function ShowtimeSeatPage() {
   const stepPanelRef = useRef<HTMLDivElement>(null);
 
   // 3D / 2D seat selector UI state (Step 03)
-  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
+  // Default to 2D on mobile/touch viewports for instant precision; 3D on desktop/tablet
+  const [viewMode, setViewMode] = useState<'3d' | '2d'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? '2d' : '3d'
+  );
   const [viewAngle, setViewAngle] = useState<CinemaViewAngle>('elevated');
   const [focusedSeatId, setFocusedSeatId] = useState<number | null>(null);
   const [hoveredSeatId, setHoveredSeatId] = useState<number | null>(null);
@@ -1217,96 +1220,123 @@ export function ShowtimeSeatPage() {
         )}
 
         {draft.step === 3 && (
-          <div className="palco-step-enter grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6 items-start">
-            <SeatMap2D
-              layout={data.hall.layout}
-              seats={data.seats}
-              colsCount={data.hall.colsCount}
-              pendingSeatId={pendingSeatId}
-              onSeatClick={handleToggleSeatHold}
-            />
+          <div className="palco-step-enter space-y-4">
+            <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6 items-start">
+              <SeatMap2D
+                layout={data.hall.layout}
+                seats={data.seats}
+                colsCount={data.hall.colsCount}
+                pendingSeatId={pendingSeatId}
+                onSeatClick={handleToggleSeatHold}
+              />
 
-            <aside className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-6 space-y-5">
-              <div className="flex items-end justify-between border-b border-[var(--on-dark-border)] pb-3.5">
-                <div className="space-y-1">
-                  <SectionLabel index="03">ASIENTOS</SectionLabel>
-                  <h2 className="font-display text-[22px] leading-none text-[var(--paper)]">
-                    Tus campos
-                  </h2>
-                </div>
-                <span className="font-mono-tabular text-[12px] text-[var(--on-dark-muted)]">
-                  {mySeats.length} / {targetTicketCount}
-                </span>
-              </div>
-
-              {mySeats.length === 0 ? (
-                <p className="text-[14px] text-[var(--on-dark-secondary)] leading-relaxed">
-                  Selecciona tus asientos en el mapa o entra a la sala 3D para verificar el ángulo real frente a la pantalla.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[var(--on-dark-border)] rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)]">
-                  {lineItems.map(({ seat, unitPriceCrc }) => (
-                    <li key={seat.id} className="flex items-center justify-between px-3.5 py-2.5 text-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-[1px] bg-[#3BE092]" aria-hidden="true" />
-                        <span className="font-mono-tabular font-semibold text-[var(--paper)]">
-                          {seat.code}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-tabular text-[var(--paper)]">
-                          {formatCRC(unitPriceCrc)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleSeatHold(seat)}
-                          className="min-h-[44px] px-2 font-mono-tabular text-[11px] uppercase text-[var(--on-dark-muted)] hover:text-[var(--vermilion-on-dark)] cursor-pointer"
-                        >
-                          Quitar
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <div className="border-t border-[var(--on-dark-border)] pt-4 space-y-2.5">
-                <div className="flex items-baseline justify-between">
-                  <span className="font-mono-tabular text-[12px] uppercase tracking-[0.1em] text-[var(--on-dark-muted)]">
-                    Subtotal
-                  </span>
-                  <span className="font-mono-tabular text-[22px] font-semibold text-[var(--paper)]">
-                    {formatCRC(subtotalCrc)}
+              <aside className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--elevated)] p-5 sm:p-6 space-y-5">
+                <div className="flex items-end justify-between border-b border-[var(--on-dark-border)] pb-3.5">
+                  <div className="space-y-1">
+                    <SectionLabel index="03">ASIENTOS</SectionLabel>
+                    <h2 className="font-display text-[22px] leading-none text-[var(--paper)]">
+                      Tus asientos
+                    </h2>
+                  </div>
+                  <span className="font-mono-tabular text-[12px] text-[var(--on-dark-muted)]">
+                    {mySeats.length} / {targetTicketCount}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  disabled={mySeats.length < targetTicketCount}
-                  onClick={handleContinueFromSeats}
-                  className="btn-primary w-full uppercase tracking-[0.06em] text-[13px]"
-                >
-                  {mySeats.length < targetTicketCount
-                    ? `Elige ${targetTicketCount - mySeats.length} ${targetTicketCount - mySeats.length === 1 ? 'asiento más' : 'asientos más'}`
-                    : 'Continuar a alimentos'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="btn-secondary w-full uppercase tracking-[0.05em] text-[12px]"
-                >
-                  ← Volver a Entradas
-                </button>
-                {mySeats.length > 0 && (
+
+                {mySeats.length === 0 ? (
+                  <p className="text-[14px] text-[var(--on-dark-secondary)] leading-relaxed">
+                    Toca tus asientos en el mapa 2D o cambia a la vista 3D para comprobar el ángulo frente a la pantalla.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-[var(--on-dark-border)] rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)]">
+                    {lineItems.map(({ seat, unitPriceCrc }) => (
+                      <li key={seat.id} className="flex items-center justify-between px-3.5 py-2.5 text-sm">
+                        <div className="flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-[1px] bg-[#3BE092]" aria-hidden="true" />
+                          <span className="font-mono-tabular font-semibold text-[var(--paper)]">
+                            {seat.code}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-tabular text-[var(--paper)]">
+                            {formatCRC(unitPriceCrc)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleSeatHold(seat)}
+                            className="min-h-[44px] px-2 font-mono-tabular text-[11px] uppercase text-[var(--on-dark-muted)] hover:text-[var(--vermilion-on-dark)] cursor-pointer"
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="border-t border-[var(--on-dark-border)] pt-4 space-y-2.5">
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-mono-tabular text-[12px] uppercase tracking-[0.1em] text-[var(--on-dark-muted)]">
+                      Subtotal
+                    </span>
+                    <span className="font-mono-tabular text-[22px] font-semibold text-[var(--paper)]">
+                      {formatCRC(subtotalCrc)}
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => void handleClearSelection()}
-                    className="w-full min-h-[44px] font-mono-tabular text-[11px] uppercase tracking-[0.08em] text-[var(--on-dark-muted)] hover:text-[var(--vermilion-on-dark)] cursor-pointer"
+                    disabled={mySeats.length < targetTicketCount}
+                    onClick={handleContinueFromSeats}
+                    className="btn-primary w-full uppercase tracking-[0.06em] text-[13px]"
                   >
-                    Liberar campos
+                    {mySeats.length < targetTicketCount
+                      ? `Elige ${targetTicketCount - mySeats.length} ${targetTicketCount - mySeats.length === 1 ? 'asiento más' : 'asientos más'}`
+                      : 'Continuar a alimentos'}
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="btn-secondary w-full uppercase tracking-[0.05em] text-[12px]"
+                  >
+                    ← Volver a Entradas
+                  </button>
+                  {mySeats.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleClearSelection()}
+                      className="w-full min-h-[44px] font-mono-tabular text-[11px] uppercase tracking-[0.08em] text-[var(--on-dark-muted)] hover:text-[var(--vermilion-on-dark)] cursor-pointer"
+                    >
+                      Liberar asientos
+                    </button>
+                  )}
+                </div>
+              </aside>
+            </div>
+
+            {/* Sticky mobile/tablet bottom bar so Continue is always reachable right after tapping seats */}
+            <div className="xl:hidden sticky bottom-2 z-30 rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)]/96 px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-mono-tabular text-[11px] uppercase tracking-[0.08em] text-[var(--on-dark-secondary)] truncate">
+                  {mySeats.length > 0
+                    ? mySeats.map((s) => s.code).join(', ')
+                    : `0 / ${targetTicketCount} seleccionados`}
+                </p>
+                <p className="font-mono-tabular text-[16px] font-semibold text-[var(--paper)]">
+                  {formatCRC(subtotalCrc)}
+                </p>
               </div>
-            </aside>
+
+              <button
+                type="button"
+                disabled={mySeats.length < targetTicketCount}
+                onClick={handleContinueFromSeats}
+                className="btn-primary shrink-0 text-[12px] uppercase tracking-[0.06em] whitespace-nowrap"
+              >
+                {mySeats.length < targetTicketCount
+                  ? `Faltan ${targetTicketCount - mySeats.length}`
+                  : 'Continuar'}
+              </button>
+            </div>
           </div>
         )}
 

@@ -1010,10 +1010,10 @@ function PhotorealisticSeats({
         }}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           e.stopPropagation();
-          if (e.delta > 6) return;
+          if (e.delta > 16) return;
           if (e.instanceId === undefined) return;
           const seat = seats[e.instanceId];
-          if (seat && (seat.status === 'available' || seat.status === 'mine')) {
+          if (seat && seat.status !== 'disabled') {
             onSeatSelect(seat);
           }
         }}
@@ -1078,7 +1078,20 @@ function BoundedCinemaCamera({
   focusedSeat: SeatWithStatus | null;
   isDraggingRef: React.MutableRefObject<boolean>;
 }) {
-  const { camera, gl, invalidate } = useThree();
+  const { camera, gl, size, invalidate } = useThree();
+  const isPortrait = size.width < size.height;
+
+  // Widen FOV slightly on vertical mobile screens so the full auditorium rows stay visible
+  useEffect(() => {
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const targetFov = isPortrait ? 72 : 60;
+      if (camera.fov !== targetFov) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+        invalidate();
+      }
+    }
+  }, [camera, isPortrait, invalidate]);
 
   const totalWidth = computeHallTotalWidth(layout, colsCount);
   const innerHalfW = totalWidth / 2 + 3.6;
@@ -1207,10 +1220,12 @@ function BoundedCinemaCamera({
     dom.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
       dom.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, [focusedSeat, gl, innerHalfW, invalidate, isDraggingRef]);
 
@@ -1417,12 +1432,12 @@ export const TheaterScene3D = memo(function TheaterScene3D({
       dpr={1}
       camera={{ fov: 60, near: 0.2, far: 80 }}
       gl={{
-        antialias: true,
-        powerPreference: 'high-performance',
+        antialias: typeof window === 'undefined' || window.innerWidth >= 768,
+        powerPreference: 'default',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.05,
       }}
-      style={{ width: '100%', height: '100%', display: 'block' }}
+      style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
       onCreated={({ gl, invalidate }) => {
         setReady(true);
         invalidate();
