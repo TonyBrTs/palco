@@ -78,11 +78,12 @@ export function CatalogPage() {
     void loadCatalog();
   }, [loadCatalog]);
 
-  // Honor hash navigation like /#programacion after catalog finishes loading
+  // Honor hash navigation like /#programacion or /#experiencia after catalog finishes loading
   useEffect(() => {
     if (loading || error) return;
-    if (location.hash === '#programacion') {
-      window.requestAnimationFrame(() => scrollToElement('programacion'));
+    const hashId = location.hash.replace(/^#/, '');
+    if (hashId) {
+      window.requestAnimationFrame(() => scrollToElement(hashId));
     }
   }, [loading, error, location.hash, scrollToElement]);
 

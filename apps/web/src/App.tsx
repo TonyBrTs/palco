@@ -1,4 +1,5 @@
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout.js';
 import { Card } from './components/ui/index.js';
 import { PreferencesProvider } from './lib/preferences.js';
@@ -8,6 +9,17 @@ import { CheckoutPage } from './pages/CheckoutPage.js';
 import { ShowtimeSeatPage } from './pages/ShowtimeSeatPage.js';
 import { TicketLookupPage } from './pages/TicketLookupPage.js';
 import { TicketPage } from './pages/TicketPage.js';
+
+function RouteScrollManager() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname, hash]);
+
+  return null;
+}
 
 function NotFoundPage() {
   return (
@@ -36,6 +48,7 @@ export function App() {
   return (
     <PreferencesProvider>
       <BrowserRouter>
+        <RouteScrollManager />
         <Routes>
           <Route path="/" element={<CatalogPage />} />
           <Route path="/funcion/:showtimeId" element={<ShowtimeSeatPage />} />

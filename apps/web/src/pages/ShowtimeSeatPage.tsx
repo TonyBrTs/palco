@@ -28,7 +28,7 @@ import { TheaterCanvasWrapper } from '../components/theater/TheaterCanvasWrapper
 import type { CinemaViewAngle } from '../components/theater/TheaterScene3D.js';
 import { SectionLabel } from '../components/ui/index.js';
 import { ApiError, api } from '../lib/api.js';
-import { prefersReducedMotionNow } from '../lib/scrollFrame.js';
+import { frameElementInView, prefersReducedMotionNow } from '../lib/scrollFrame.js';
 import {
   formatCostaRicaDateLong,
   formatCostaRicaTime,
@@ -64,6 +64,7 @@ export function ShowtimeSeatPage() {
 
   const hasActiveHoldsRef = useRef(false);
   const completedReservationRef = useRef(false);
+  const stepPanelRef = useRef<HTMLDivElement>(null);
 
   // 3D / 2D seat selector UI state (Step 03)
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
@@ -75,7 +76,7 @@ export function ShowtimeSeatPage() {
   const [pendingSeatId, setPendingSeatId] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
 
-  // Reset booking state fresh whenever entering a showtime
+  // Reset booking state fresh and start cleanly at the top whenever entering a showtime
   useEffect(() => {
     completedReservationRef.current = false;
     setDraft(createEmptyBookingDraft());
@@ -83,7 +84,26 @@ export function ShowtimeSeatPage() {
     setStepError(null);
     setSubmitError(null);
     setNotice(null);
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [validId]);
+
+  const hasLoadedShowtime = !loading && Boolean(data);
+
+  // Frame the active step cleanly once data loads or when switching step / 3D-2D mode
+  useEffect(() => {
+    if (!hasLoadedShowtime) return;
+    if (draft.step === 3 && viewMode === '3d') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      if (draft.step === 1) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      } else {
+        frameElementInView(stepPanelRef.current, { mode: 'top' });
+      }
+    });
+  }, [hasLoadedShowtime, draft.step, viewMode]);
 
   // Release any held seats immediately on tab close, refresh, or SPA navigation away
   useEffect(() => {
@@ -1114,7 +1134,8 @@ export function ShowtimeSeatPage() {
           </div>
         )}
 
-        {draft.step === 1 && (
+        <div ref={stepPanelRef}>
+          {draft.step === 1 && (
           <UserStepPanel
             data={data}
             buyerName={draft.buyerName}
@@ -1276,9 +1297,10 @@ export function ShowtimeSeatPage() {
             }
             onToggleSimulateFailure={setSimulateFailure}
             onEditStep={setStep}
-            onConfirm={() => void handleConfirmPayment()}
-          />
-        )}
+              onConfirm={() => void handleConfirmPayment()}
+            />
+          )}
+        </div>
       </div>
     </Layout>
   );
