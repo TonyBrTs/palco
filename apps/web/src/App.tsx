@@ -6,6 +6,7 @@ import { PreferencesProvider } from './lib/preferences.js';
 import { AdminPage } from './pages/AdminPage.js';
 import { CatalogPage } from './pages/CatalogPage.js';
 import { CheckoutPage } from './pages/CheckoutPage.js';
+import { InfoPage } from './pages/InfoPage.js';
 import { ShowtimeSeatPage } from './pages/ShowtimeSeatPage.js';
 import { TicketLookupPage } from './pages/TicketLookupPage.js';
 import { TicketPage } from './pages/TicketPage.js';
@@ -55,6 +56,7 @@ export function App() {
           <Route path="/checkout/:showtimeId" element={<CheckoutPage />} />
           <Route path="/entrada" element={<TicketLookupPage />} />
           <Route path="/entrada/:code" element={<TicketPage />} />
+          <Route path="/info/:slug" element={<InfoPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
