@@ -51,6 +51,7 @@ export function ShowtimeSeatPage() {
 
   const [data, setData] = useState<ShowtimeSeatsResponse | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const [liveNowMs, setLiveNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -138,7 +139,9 @@ export function ShowtimeSeatPage() {
     setError(null);
     try {
       const payload = await api.getShowtimeSeats(validId);
-      setClockOffsetMs(Date.parse(payload.serverTime) - Date.now());
+      const offset = Date.parse(payload.serverTime) - Date.now();
+      setClockOffsetMs(offset);
+      setLiveNowMs(Date.now() + offset);
       setData(payload);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos cargar los campos de esta función.');
@@ -151,6 +154,14 @@ export function ShowtimeSeatPage() {
     setLoading(true);
     void loadShowtime();
   }, [loadShowtime]);
+
+  // Keep server-synced clock ticking so booking closes immediately if the showtime begins
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setLiveNowMs(Date.now() + clockOffsetMs);
+    }, 10_000);
+    return () => window.clearInterval(id);
+  }, [clockOffsetMs]);
 
   const handleWsEvent = useCallback(
     (event: WsServerEvent) => {
@@ -543,6 +554,43 @@ export function ShowtimeSeatPage() {
   }
 
   const dateTimeLabel = `${formatCostaRicaDateLong(data.showtime.startsAt)} · ${formatCostaRicaTime(data.showtime.startsAt)}`;
+  const isShowtimeStarted = Date.parse(data.showtime.startsAt) <= liveNowMs;
+
+  if (isShowtimeStarted) {
+    return (
+      <Layout theme="sala">
+        <div className="mx-auto max-w-xl py-10 sm:py-16">
+          <div className="palco-step-enter rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] border-l-[3px] border-l-[var(--vermilion)] bg-[var(--elevated)] p-6 sm:p-8 space-y-5">
+            <div className="space-y-2">
+              <SectionLabel>VENTA CERRADA</SectionLabel>
+              <h1 className="font-display text-[26px] sm:text-[32px] leading-tight text-[var(--paper)]">
+                Esta función ya comenzó
+              </h1>
+              <p className="text-[15px] text-[var(--on-dark-secondary)] leading-relaxed">
+                La compra de entradas para{' '}
+                <strong className="text-[var(--paper)]">{data.movie.title}</strong> ({data.showtime.format} · {data.hall.name} ·{' '}
+                <span className="capitalize">{dateTimeLabel}</span>) cerró al iniciar la proyección.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <Link
+                to="/#programacion"
+                className="btn-primary w-full sm:w-auto uppercase tracking-[0.06em] text-[13px]"
+              >
+                Ver otros horarios
+              </Link>
+              <Link
+                to="/"
+                className="btn-secondary w-full sm:w-auto uppercase tracking-[0.06em] text-[13px]"
+              >
+                Volver a cartelera
+              </Link>
+            </div>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
 
   const describeSeatType = (seat: SeatWithStatus): string => {
     if (companionSet.has(seat.code)) return 'Acompañante';

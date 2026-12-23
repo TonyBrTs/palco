@@ -10,6 +10,7 @@ interface MovieScheduleRowProps {
   movie: MovieSummary;
   expanded: boolean;
   isHighlighted: boolean;
+  nowMs: number;
   onToggle: (slug: string) => void;
   onSelectShowtime: (showtime: ShowtimeSummary) => void;
 }
@@ -18,6 +19,7 @@ export function MovieScheduleRow({
   movie,
   expanded,
   isHighlighted,
+  nowMs,
   onToggle,
   onSelectShowtime,
 }: MovieScheduleRowProps) {
@@ -47,8 +49,11 @@ export function MovieScheduleRow({
   }, [sortedShowtimes]);
 
   const availableCount = useMemo(
-    () => sortedShowtimes.filter((st) => st.availableSeats > 0).length,
-    [sortedShowtimes]
+    () =>
+      sortedShowtimes.filter(
+        (st) => st.availableSeats > 0 && Date.parse(st.startsAt) > nowMs
+      ).length,
+    [sortedShowtimes, nowMs]
   );
 
   const nextTimeLabel = sortedShowtimes[0]
@@ -183,6 +188,7 @@ export function MovieScheduleRow({
                 key={showtime.id}
                 showtime={showtime}
                 movieTitle={movie.title}
+                nowMs={nowMs}
                 onSelectShowtime={onSelectShowtime}
               />
             ))}

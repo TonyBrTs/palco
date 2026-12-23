@@ -727,10 +727,15 @@ export function AdminPage() {
               <div className="space-y-2.5">
                 {filteredShowtimes.map((st) => {
                   const pct = st.totalSeats > 0 ? Math.round((st.soldSeats / st.totalSeats) * 100) : 0;
+                  const isStarted = Date.parse(st.startsAt) <= Date.now();
                   return (
                     <article
                       key={st.id}
-                      className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--elevated)] p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                      className={`rounded-[var(--radius-sm)] border p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+                        isStarted
+                          ? 'border-[var(--on-dark-border)] bg-[var(--elevated)]/60 opacity-85'
+                          : 'border-[var(--on-dark-border)] bg-[var(--elevated)]'
+                      }`}
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -743,6 +748,11 @@ export function AdminPage() {
                           <span className="rounded-[var(--radius-sm)] border border-[var(--vermilion)]/60 bg-[var(--vermilion)]/15 px-2 py-0.5 font-mono-tabular text-[10px] font-semibold uppercase text-[var(--paper)]">
                             {st.format}
                           </span>
+                          {isStarted && (
+                            <span className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border-strong)] bg-[var(--carbon)] px-2 py-0.5 font-mono-tabular text-[10px] font-semibold uppercase text-[var(--on-dark-muted)]">
+                              Ya inició
+                            </span>
+                          )}
                         </div>
                         <p className="font-mono-tabular text-[12px] text-[var(--on-dark-secondary)] capitalize">
                           {formatCostaRicaDateLong(st.startsAt)} · {formatCostaRicaTime(st.startsAt)} ·{' '}
@@ -765,12 +775,18 @@ export function AdminPage() {
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <Link
-                            to={`/funcion/${st.id}`}
-                            className="btn-secondary flex-1 sm:flex-none text-[11px] uppercase tracking-[0.06em]"
-                          >
-                            Ver sala 3D
-                          </Link>
+                          {isStarted ? (
+                            <span className="inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--carbon)]/70 font-mono-tabular text-[11px] uppercase tracking-[0.06em] text-[var(--on-dark-muted)]">
+                              Venta cerrada
+                            </span>
+                          ) : (
+                            <Link
+                              to={`/funcion/${st.id}`}
+                              className="btn-secondary flex-1 sm:flex-none text-[11px] uppercase tracking-[0.06em]"
+                            >
+                              Ver sala 3D
+                            </Link>
+                          )}
                           <button
                             type="button"
                             disabled={busyActionId === `st-${st.id}` || st.soldSeats > 0}

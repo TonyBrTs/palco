@@ -15,6 +15,7 @@ interface ScreeningScheduleProps {
   selectedMovieSlug: string;
   expandedSlugs: Set<string>;
   nextAvailableDay: DayOption | null;
+  nowMs: number;
   onSelectDate: (date: string) => void;
   onSelectFormat: (format: FormatFilter) => void;
   onToggleMovie: (slug: string) => void;
@@ -34,6 +35,7 @@ export function ScreeningSchedule({
   selectedMovieSlug,
   expandedSlugs,
   nextAvailableDay,
+  nowMs,
   onSelectDate,
   onSelectFormat,
   onToggleMovie,
@@ -126,6 +128,7 @@ export function ScreeningSchedule({
                   movie={movie}
                   expanded={expandedSlugs.has(movie.slug)}
                   isHighlighted={movie.slug === selectedMovieSlug}
+                  nowMs={nowMs}
                   onToggle={onToggleMovie}
                   onSelectShowtime={onSelectShowtime}
                 />

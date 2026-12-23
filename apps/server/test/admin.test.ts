@@ -47,8 +47,24 @@ describe('admin API', () => {
       const createdMovie = movieRes.json();
       expect(createdMovie.slug).toBe('cine-de-prueba');
 
-      // Schedule a new showtime for that movie in Sala 3
+      // Reject scheduling a showtime in the past
       const sala3 = overview.halls.find((h: { code: string }) => h.code === 'SALA-3');
+      const pastIso = new Date(Date.now() - 3600 * 1000).toISOString();
+      const pastShowtimeRes = await built.app.inject({
+        method: 'POST',
+        url: '/api/admin/showtimes',
+        headers,
+        payload: {
+          movieId: createdMovie.id,
+          hallId: sala3.id,
+          startsAt: pastIso,
+          format: '2D',
+          basePriceCrc: 4000,
+        },
+      });
+      expect(pastShowtimeRes.statusCode).toBe(400);
+
+      // Schedule a new showtime for that movie in Sala 3
       const futureIso = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
       const showtimeRes = await built.app.inject({
         method: 'POST',

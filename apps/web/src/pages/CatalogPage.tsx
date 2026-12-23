@@ -23,6 +23,8 @@ export function CatalogPage() {
 
   const [allMovies, setAllMovies] = useState<MovieSummary[]>([]);
   const [serverTime, setServerTime] = useState<string>(() => new Date().toISOString());
+  const [clockOffsetMs, setClockOffsetMs] = useState<number>(0);
+  const [liveNowMs, setLiveNowMs] = useState<number>(() => Date.now());
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [formatFilter, setFormatFilter] = useState<FormatFilter>('ALL');
   const [selectedMovieSlug, setSelectedMovieSlug] = useState<string>('');
@@ -53,6 +55,9 @@ export function CatalogPage() {
       const data = await api.getMovies();
       setAllMovies(data.movies);
       setServerTime(data.serverTime);
+      const offset = Date.parse(data.serverTime) - Date.now();
+      setClockOffsetMs(offset);
+      setLiveNowMs(Date.now() + offset);
 
       const firstAvailableDate = data.movies
         .flatMap((m) => m.showtimes)
@@ -77,6 +82,14 @@ export function CatalogPage() {
   useEffect(() => {
     void loadCatalog();
   }, [loadCatalog]);
+
+  // Keep a live server-synced clock so showtimes that start while browsing immediately lock out
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setLiveNowMs(Date.now() + clockOffsetMs);
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [clockOffsetMs]);
 
   // Honor hash navigation like /#programacion or /#experiencia after catalog finishes loading
   useEffect(() => {
@@ -115,11 +128,10 @@ export function CatalogPage() {
       .filter((movie) => movie.showtimes.length > 0);
   }, [allMovies, selectedDate, formatFilter]);
 
-  // Next available showtime for the Hero's primary CTA (prefers active filters, falls back to any available screening of that movie)
   const heroNextAvailableShowtime = useMemo<ShowtimeSummary | null>(() => {
     if (!activeHeroMovie) return null;
     const sorted = [...activeHeroMovie.showtimes]
-      .filter((st) => st.availableSeats > 0)
+      .filter((st) => st.availableSeats > 0 && Date.parse(st.startsAt) > liveNowMs)
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
     if (sorted.length === 0) return null;
@@ -135,7 +147,7 @@ export function CatalogPage() {
       (st) => !selectedDate || toCostaRicaDateKey(st.startsAt) === selectedDate
     );
     return matchingDate ?? sorted[0];
-  }, [activeHeroMovie, selectedDate, formatFilter]);
+  }, [activeHeroMovie, selectedDate, formatFilter, liveNowMs]);
 
   // Next day with showtimes matching current format (or any format if none)
   const nextAvailableDay = useMemo<DayOption | null>(() => {
@@ -279,10 +291,14 @@ export function CatalogPage() {
 
   const handleSelectShowtime = useCallback(
     (showtime: ShowtimeSummary) => {
-      if (showtime.availableSeats <= 0) return;
+      const now = Date.now() + clockOffsetMs;
+      if (showtime.availableSeats <= 0 || Date.parse(showtime.startsAt) <= now) {
+        setLiveNowMs(now);
+        return;
+      }
       navigate(`/funcion/${showtime.id}`);
     },
-    [navigate]
+    [navigate, clockOffsetMs]
   );
 
   return (
@@ -330,6 +346,7 @@ export function CatalogPage() {
             selectedMovieSlug={selectedMovieSlug}
             expandedSlugs={expandedSlugs}
             nextAvailableDay={nextAvailableDay}
+            nowMs={liveNowMs}
             onSelectDate={setSelectedDate}
             onSelectFormat={setFormatFilter}
             onToggleMovie={handleToggleScheduleRow}

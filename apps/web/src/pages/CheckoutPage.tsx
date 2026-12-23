@@ -147,7 +147,16 @@ export function CheckoutPage() {
         <ErrorState message={error} actionLabel="Volver a cartelera" onRetry={() => navigate('/')} />
       )}
 
-      {!loading && !error && data && (expired || mySeats.length === 0) && (
+      {!loading && !error && data && Date.parse(data.showtime.startsAt) <= Date.now() + clockOffsetMs && (
+        <EmptyState
+          title="Esta función ya comenzó"
+          description="La venta de entradas para esta función cerró al iniciar la proyección. Escoge otro horario disponible en la cartelera."
+          actionLabel="Ver otros horarios"
+          onAction={() => navigate('/#programacion')}
+        />
+      )}
+
+      {!loading && !error && data && Date.parse(data.showtime.startsAt) > Date.now() + clockOffsetMs && (expired || mySeats.length === 0) && (
         <EmptyState
           title={expired ? 'Tu tiempo de reserva expiró' : 'No tienes campos apartados'}
           description={`Los campos apartados se liberan automáticamente al vencer los ${Math.round(HOLD_TTL_SECONDS / 60)} minutos. Vuelve a la sala para seleccionarlos de nuevo.`}
@@ -156,7 +165,7 @@ export function CheckoutPage() {
         />
       )}
 
-      {!loading && !error && data && !expired && mySeats.length > 0 && (
+      {!loading && !error && data && Date.parse(data.showtime.startsAt) > Date.now() + clockOffsetMs && !expired && mySeats.length > 0 && (
         <div className="space-y-6">
           <div className="border-b border-[var(--border-subtle)] pb-4">
             <Link

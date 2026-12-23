@@ -4,16 +4,28 @@ import { formatCompactCrTime } from '../catalog/timelineUtils.js';
 interface ShowtimeItemProps {
   showtime: ShowtimeSummary;
   movieTitle: string;
+  nowMs?: number;
   onSelectShowtime: (showtime: ShowtimeSummary) => void;
 }
 
-type AvailabilityLevel = 'available' | 'limited' | 'soldout';
+type AvailabilityLevel = 'available' | 'limited' | 'soldout' | 'started';
 
-function getAvailability(showtime: ShowtimeSummary): {
+function getAvailability(
+  showtime: ShowtimeSummary,
+  nowMs: number
+): {
   level: AvailabilityLevel;
   label: string;
   seatsText: string;
 } {
+  if (Date.parse(showtime.startsAt) <= nowMs) {
+    return {
+      level: 'started',
+      label: 'Ya inició',
+      seatsText: 'Venta cerrada',
+    };
+  }
+
   if (showtime.availableSeats <= 0) {
     return {
       level: 'soldout',
@@ -46,12 +58,16 @@ function getAvailability(showtime: ShowtimeSummary): {
 export function ShowtimeItem({
   showtime,
   movieTitle,
+  nowMs = Date.now(),
   onSelectShowtime,
 }: ShowtimeItemProps) {
   const time = formatCompactCrTime(showtime.startsAt);
-  const availability = getAvailability(showtime);
+  const availability = getAvailability(showtime, nowMs);
+  const isStarted = availability.level === 'started';
   const isSoldOut = availability.level === 'soldout';
+  const isUnavailable = isSoldOut || isStarted;
   const isLimited = availability.level === 'limited';
+  const unavailableCta = isStarted ? 'Ya inició' : 'Agotada';
 
   const formatBadgeClass =
     showtime.format === 'IMAX'
@@ -61,7 +77,7 @@ export function ShowtimeItem({
   return (
     <div
       className={`rounded-[var(--radius-sm)] border px-4 sm:px-5 py-4 ${
-        isSoldOut
+        isUnavailable
           ? 'border-[var(--on-light-border)] bg-[var(--on-light-surface)]/70 text-[var(--on-light-muted)]'
           : 'palco-lift border-[var(--on-light-border)] bg-[#F2EEE6] hover:border-[var(--carbon)]/50 text-[var(--on-light-primary)]'
       }`}
@@ -72,7 +88,7 @@ export function ShowtimeItem({
             <div className="flex items-baseline gap-1">
               <span
                 className={`font-mono-tabular text-[22px] font-semibold leading-none tracking-[-0.02em] ${
-                  isSoldOut ? 'line-through text-[var(--on-light-muted)]' : 'text-[var(--carbon)]'
+                  isUnavailable ? 'line-through text-[var(--on-light-muted)]' : 'text-[var(--carbon)]'
                 }`}
               >
                 {time.main}
@@ -97,7 +113,7 @@ export function ShowtimeItem({
           <span className="font-medium text-[var(--on-light-primary)]">{showtime.hallName}</span>
           <span
             className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] font-mono-tabular ${
-              isSoldOut
+              isUnavailable
                 ? 'text-[var(--on-light-muted)]'
                 : isLimited
                   ? 'text-[var(--vermilion-dark)]'
@@ -107,34 +123,36 @@ export function ShowtimeItem({
             <span
               aria-hidden="true"
               className={`h-2 w-2 rounded-full ${
-                isSoldOut
+                isUnavailable
                   ? 'bg-[var(--stone)]'
                   : isLimited
                     ? 'bg-[var(--vermilion)]'
                     : 'bg-[#1F5C43]'
               }`}
             />
-            {availability.label} · {showtime.availableSeats}
+            {isStarted ? availability.label : `${availability.label} · ${showtime.availableSeats}`}
           </span>
         </div>
 
         <button
           type="button"
-          disabled={isSoldOut}
-          aria-disabled={isSoldOut || undefined}
+          disabled={isUnavailable}
+          aria-disabled={isUnavailable || undefined}
           aria-label={
-            isSoldOut
-              ? `${movieTitle} a las ${time.full}, función agotada`
-              : `Escoger asiento para ${movieTitle} a las ${time.full} en ${showtime.format}`
+            isStarted
+              ? `${movieTitle} a las ${time.full}, función ya iniciada`
+              : isSoldOut
+                ? `${movieTitle} a las ${time.full}, función agotada`
+                : `Escoger asiento para ${movieTitle} a las ${time.full} en ${showtime.format}`
           }
           onClick={() => onSelectShowtime(showtime)}
           className={`w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-sm)] text-[13px] font-bold uppercase tracking-[0.05em] transition-all active:scale-[0.985] ${
-            isSoldOut
+            isUnavailable
               ? 'border border-[var(--on-light-border)] bg-transparent text-[var(--on-light-muted)] cursor-not-allowed'
               : 'bg-[var(--carbon)] text-[var(--paper)] hover:bg-[var(--vermilion)] hover:text-white cursor-pointer'
           }`}
         >
-          <span>{isSoldOut ? 'Agotada' : 'Escoger asiento'}</span>
+          <span>{isUnavailable ? unavailableCta : 'Escoger asiento'}</span>
         </button>
       </div>
 
@@ -142,7 +160,7 @@ export function ShowtimeItem({
         <div className="flex items-baseline gap-1.5">
           <span
             className={`font-mono-tabular text-[24px] font-semibold leading-none tracking-[-0.02em] ${
-              isSoldOut ? 'line-through text-[var(--on-light-muted)]' : 'text-[var(--carbon)]'
+              isUnavailable ? 'line-through text-[var(--on-light-muted)]' : 'text-[var(--carbon)]'
             }`}
           >
             {time.main}
@@ -170,7 +188,7 @@ export function ShowtimeItem({
         <div className="flex flex-col items-start justify-center gap-1">
           <span
             className={`inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] font-mono-tabular ${
-              isSoldOut
+              isUnavailable
                 ? 'text-[var(--on-light-muted)]'
                 : isLimited
                   ? 'text-[var(--vermilion-dark)]'
@@ -180,7 +198,7 @@ export function ShowtimeItem({
             <span
               aria-hidden="true"
               className={`h-2 w-2 rounded-full ${
-                isSoldOut
+                isUnavailable
                   ? 'bg-[var(--stone)]'
                   : isLimited
                     ? 'bg-[var(--vermilion)]'
@@ -197,21 +215,23 @@ export function ShowtimeItem({
         <div className="justify-self-end">
           <button
             type="button"
-            disabled={isSoldOut}
-            aria-disabled={isSoldOut || undefined}
+            disabled={isUnavailable}
+            aria-disabled={isUnavailable || undefined}
             aria-label={
-              isSoldOut
-                ? `${movieTitle} a las ${time.full}, función agotada`
-                : `Escoger asiento para ${movieTitle} a las ${time.full} en ${showtime.format}`
+              isStarted
+                ? `${movieTitle} a las ${time.full}, función ya iniciada`
+                : isSoldOut
+                  ? `${movieTitle} a las ${time.full}, función agotada`
+                  : `Escoger asiento para ${movieTitle} a las ${time.full} en ${showtime.format}`
             }
             onClick={() => onSelectShowtime(showtime)}
             className={`inline-flex items-center justify-center min-h-[44px] px-4 rounded-[var(--radius-sm)] text-[13px] font-bold uppercase tracking-[0.05em] transition-all active:scale-[0.98] ${
-              isSoldOut
+              isUnavailable
                 ? 'border border-[var(--on-light-border)] bg-transparent text-[var(--on-light-muted)] cursor-not-allowed'
                 : 'bg-[var(--carbon)] text-[var(--paper)] hover:bg-[var(--vermilion)] hover:text-white cursor-pointer'
             }`}
           >
-            <span>{isSoldOut ? 'Agotada' : 'Escoger asiento'}</span>
+            <span>{isUnavailable ? unavailableCta : 'Escoger asiento'}</span>
           </button>
         </div>
       </div>

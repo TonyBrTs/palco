@@ -407,7 +407,15 @@ export function createAdminShowtime(
     );
   }
   const data = parsed.data;
-  const normalizedIso = new Date(Date.parse(data.startsAt)).toISOString();
+  const startsAtMs = Date.parse(data.startsAt);
+  if (startsAtMs <= Date.now()) {
+    throw new AdminError(
+      'VALIDATION_ERROR',
+      400,
+      'La fecha y hora de la función deben ser futuras.'
+    );
+  }
+  const normalizedIso = new Date(startsAtMs).toISOString();
 
   const movie = db.prepare('SELECT id FROM movies WHERE id = ?').get(data.movieId);
   if (!movie) {
